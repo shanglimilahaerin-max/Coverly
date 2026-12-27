@@ -44,6 +44,7 @@ nav{border-top:1px solid #3a1526}
 .card{border-bottom:1px solid #2a101c;padding:12px 0}.top{display:flex;gap:12px;align-items:center}
 .pic{width:56px;height:56px;border-radius:12px;background:#3a1526 center/cover;flex:none}
 .txt{width:100%;padding:8px;background:#000;color:#ffe3ef;border:1px solid #3a1526;border-radius:8px}
+#cursor{z-index:5}#cursor::before{width:30px;height:30px;margin-left:-14px;pointer-events:auto;touch-action:none;cursor:grab}
 </style></head><body>
 <section id="home" class="view"><div class="hero"><div class="logo"></div><h2>Coverly</h2><p>Graba tus covers, mezcla tus voces y dales tu estilo. Sin cuentas.</p><button id="start">Start recording</button></div></section>
 <section id="projects" class="view" hidden><h2>Mis proyectos</h2><div id="plist"></div></section>
@@ -52,10 +53,11 @@ nav{border-top:1px solid #3a1526}
 <div class="bar"><label class="btn">Instrumental<input type="file" accept="audio/*" data-n="Instrumental" hidden></label><label class="btn">Acapella<input type="file" accept="audio/*" data-n="Acapella" hidden></label><label class="btn">Otro archivo<input type="file" accept="audio/*" data-n="" hidden></label></div>
 <div id="area"><div id="grid"><div id="ruler"></div><div id="lanes"></div><div id="cursor"></div></div></div>
 <div class="bar" style="grid-template-columns:auto 1fr;grid-auto-flow:row"><span>Micrófono</span><select id="mic"><option value="">Automático (toca para elegir)</option></select></div>
+<div class="bar"><input id="pos" type="range" min="0" step=".05" value="0" aria-label="Mover cursor" style="width:100%;accent-color:#fff"></div>
 <p id="msg">Arrastra la regla para mover el cursor.</p>
 <div class="bar"><button id="cut">Cortar</button><button id="copy">Copiar</button><button id="paste">Pegar</button><button id="del">Borrar</button><button id="undo">Deshacer</button></div>
 <div class="bar"><button data-k="mute">Silenciar</button><button data-k="solo">Solo</button><button data-k="rev">Reverb</button><button data-k="eco">Eco</button><button id="kill">Quitar carril</button></div>
-<div class="bar"><input id="vol" type="range" min="0" max="2" step=".05" style="grid-column:span 2" aria-label="Volumen del carril"><button id="bfx">Mis FX</button><button id="bap">Autopitch</button></div>
+<div class="bar"><input id="vol" type="range" min="0" max="2" step=".05" style="grid-column:span 2" aria-label="Volumen del carril"><button id="bfx">Mis FX</button><button id="bap">Autopitch</button><button id="noise">Quitar ruido</button></div>
 <div class="bar"><button id="new">+ Carril</button><button id="home">Inicio</button><button id="rec" aria-label="Grabar"></button><button id="play">Escuchar</button><button id="stop">Pausa</button></div>
 </main>
 <nav class="bar"><button data-go="home">Inicio</button><button data-go="studio">Recording</button><button data-go="projects">Proyectos</button></nav>
@@ -98,7 +100,7 @@ function draw(){
     lane.append(n,box);$('lanes').append(lane)});
   const t=tracks[sel];document.querySelectorAll('[data-k]').forEach(b=>b.className=t&&t[b.dataset.k]?'on':'');$('vol').value=t?t.vol:1;move(cur);
 }
-function move(s){cur=Math.max(0,s);$('cursor').style.left=84+cur*PX+'px';$('time').textContent=(cur/60|0)+':'+(cur%60).toFixed(1).padStart(4,'0')}
+function move(s){cur=Math.max(0,s);$('cursor').style.left=84+cur*PX+'px';$('pos').max=Math.max(end(),cur)+10;$('pos').value=cur;$('time').textContent=(cur/60|0)+':'+(cur%60).toFixed(1).padStart(4,'0')}
 $('ruler').onpointerdown=e=>{if(mr)return;stop();const at=ev=>move((ev.clientX-$('ruler').getBoundingClientRect().left)/PX);$('ruler').setPointerCapture(e.pointerId);at(e);$('ruler').onpointermove=at;$('ruler').onpointerup=$('ruler').onpointercancel=()=>{$('ruler').onpointermove=null;draw()}};
 
 function schedule(c,from,at){
@@ -207,5 +209,24 @@ const ready=new Promise(res=>{try{const r=indexedDB.open('muse',1);r.onupgradene
   vals.onsuccess=()=>{vals.result.forEach((v,i)=>{const k=keys.result[i];if(String(k).startsWith('p:'))projects[v.id]=v;
     else if(k==='t'&&v.length){const p={...fresh(),name:'Mi primer cover',tracks:v,updated:Date.now()};projects[p.id]=p;store(x=>{x.put(p,'p:'+p.id);x.delete('t')})}});res()};vals.onerror=()=>res()}));
 show('home');
+$('pos').oninput=e=>{if(mr)return;const v=+e.target.value;stop();move(v);$('area').scrollLeft=Math.max(0,v*PX-100)};
+$('pos').onchange=()=>{if(!mr)draw()};
+const cu=$('cursor');cu.onpointerdown=e=>{if(mr)return;stop();cu.setPointerCapture(e.pointerId);cu.onpointermove=ev=>move((ev.clientX-$('ruler').getBoundingClientRect().left)/PX);cu.onpointerup=cu.onpointercancel=()=>{cu.onpointermove=null;draw()}};
+
+function fft(re,im,inv){const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]]}}
+  for(let l=2;l<=n;l<<=1){const a=(inv?2:-2)*Math.PI/l;for(let k=0;k<l/2;k++){const c=Math.cos(a*k),d=Math.sin(a*k);for(let i=k;i<n;i+=l){const j=i+l/2,x=re[j]*c-im[j]*d,y=re[j]*d+im[j]*c;re[j]=re[i]-x;im[j]=im[i]-y;re[i]+=x;im[i]+=y}}}}
+function denoise(x){const N=2048,H=512,win=Float64Array.from({length:N},(_,i)=>.5-.5*Math.cos(2*Math.PI*i/N)),frames=[];
+  for(let p=-N+H;p<x.length;p+=H){const re=new Float64Array(N),im=new Float64Array(N);for(let i=0;i<N;i++)re[i]=(x[p+i]||0)*win[i];fft(re,im);frames.push({p,re,im})}
+  const step=Math.max(1,frames.length/300|0),noise=new Float64Array(N);
+  const full=frames.filter(f=>f.p>=0&&f.p+N<=x.length),sample=full.filter((_,i)=>i%step===0);
+  for(let k=0;k<N;k++){const m=sample.map(f=>Math.hypot(f.re[k],f.im[k])).sort((a,b)=>a-b);noise[k]=m[m.length*.1|0]||0}
+  const out=new Float32Array(x.length),last=new Float64Array(N);
+  for(const{p,re,im}of frames){for(let k=0;k<N;k++){const m=Math.hypot(re[k],im[k]),g=Math.max(.1,1-(4.5*noise[k]/(m+1e-9))**2);last[k]=Math.max(g,last[k]*.6);re[k]*=last[k];im[k]*=last[k]}
+    fft(re,im,true);for(let i=0;i<N;i++){const o=p+i;if(o>=0&&o<x.length)out[o]+=re[i]/N*win[i]/1.5}}
+  return out}
+$('noise').onclick=()=>{if(mr)return;if(!clip)return need();stop();say('Quitando ruido… puede tardar.');const target=clip,i=sel;
+  setTimeout(()=>{try{const sr=target.buf.sampleRate,from=target.from*sr|0,y=denoise(target.buf.getChannelData(0).slice(from,from+(target.dur*sr|0))),buf=ctx().createBuffer(1,y.length,sr);buf.copyToChannel(y,0);
+    if(!tracks[i]||!tracks[i].clips.includes(target))return;remember();Object.assign(target,{buf,blob:wav(y,sr),from:0,dur:buf.duration});done();say('Ruido reducido. Si suena raro, toca Deshacer.')
+  }catch(e){say('No se pudo. Prueba con un fragmento más corto.')}},50)};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
