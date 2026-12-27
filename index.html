@@ -2,7 +2,7 @@
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Coverly</title>
-<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#000000">
 <style>
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
@@ -46,6 +46,7 @@ nav{border-top:1px solid #3a1526}
 .txt{width:100%;padding:8px;background:#000;color:#ffe3ef;border:1px solid #3a1526;border-radius:8px}
 #cursor{z-index:5}#cursor::before{width:30px;height:30px;margin-left:-14px;pointer-events:auto;touch-action:none;cursor:grab}
 header{flex-wrap:wrap}
+.logo{background:url(icon-512.png) center/cover;border:0;outline:0;border-radius:22%}.hero .logo{width:160px;height:160px}.spin{border:0;animation:s 1s ease-in-out infinite alternate}@keyframes s{to{transform:scale(1.15)}}
 </style></head><body>
 <section id="home" class="view"><div class="hero"><div class="logo"></div><h2>Coverly</h2><p>Graba tus covers, mezcla tus voces y dales tu estilo. Sin cuentas.</p><button id="start">Start recording</button></div></section>
 <section id="projects" class="view" hidden><h2>Mis proyectos</h2><div id="plist"></div></section>
