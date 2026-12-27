@@ -31,8 +31,24 @@ canvas.sel{outline:3px solid #fff}
 dialog{background:#12070c;color:#ffe3ef;border:1px solid #ff4f9a;border-radius:14px;width:min(94vw,420px)}
 dialog label{display:flex;gap:8px;align-items:center;margin:8px 0}dialog input[type=range]{flex:1;accent-color:#ff4f9a}
 select,#pname{width:100%;padding:8px;background:#000;color:#ffe3ef;border:1px solid #3a1526;border-radius:8px}
+[hidden]{display:none!important}
+main.view{flex:1;min-height:0;display:flex;flex-direction:column}#area{min-height:100px}
+section.view{flex:1;overflow:auto;padding:16px}
+.hero{min-height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:14px}
+.hero h2{font-size:44px;margin:0;color:#ff4f9a}.hero p{max-width:28ch;margin:0;line-height:1.5}
+#start{font-size:20px;background:#ff4f9a;color:#000;border-radius:999px;padding:18px 36px;margin-top:20px}
+.logo{width:88px;height:88px;border-radius:50%;background:#ff4f9a;border:8px double #000;outline:3px solid #ff4f9a}
+#loading{position:fixed;inset:0;z-index:9;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px}
+.spin{border-style:dashed;animation:s 2s linear infinite}@keyframes s{to{transform:rotate(360deg)}}
+nav{border-top:1px solid #3a1526}
+.card{border-bottom:1px solid #2a101c;padding:12px 0}.top{display:flex;gap:12px;align-items:center}
+.pic{width:56px;height:56px;border-radius:12px;background:#3a1526 center/cover;flex:none}
+.txt{width:100%;padding:8px;background:#000;color:#ffe3ef;border:1px solid #3a1526;border-radius:8px}
 </style></head><body>
-<header><h1>Coverly</h1><span id="time">0:00.0</span><button id="metro">Metrónomo</button><input id="bpm" type="number" value="100" min="40" max="240" aria-label="BPM" style="width:56px"><button id="exp">MP3</button></header>
+<section id="home" class="view"><div class="hero"><div class="logo"></div><h2>Coverly</h2><p>Graba tus covers, mezcla tus voces y dales tu estilo. Sin cuentas.</p><button id="start">Start recording</button></div></section>
+<section id="projects" class="view" hidden><h2>Mis proyectos</h2><div id="plist"></div></section>
+<div id="loading" hidden><div class="logo spin"></div><p>Loading My studio</p></div>
+<main id="studio" class="view" hidden><header><h1>Coverly</h1><span id="time">0:00.0</span><button id="metro">Metrónomo</button><input id="bpm" type="number" value="100" min="40" max="240" aria-label="BPM" style="width:56px"><button id="exp">MP3</button></header>
 <div class="bar"><label class="btn">Instrumental<input type="file" accept="audio/*" data-n="Instrumental" hidden></label><label class="btn">Acapella<input type="file" accept="audio/*" data-n="Acapella" hidden></label><label class="btn">Otro archivo<input type="file" accept="audio/*" data-n="" hidden></label></div>
 <div id="area"><div id="grid"><div id="ruler"></div><div id="lanes"></div><div id="cursor"></div></div></div>
 <p id="msg">Arrastra la regla para mover el cursor.</p>
@@ -40,6 +56,9 @@ select,#pname{width:100%;padding:8px;background:#000;color:#ffe3ef;border:1px so
 <div class="bar"><button data-k="mute">Silenciar</button><button data-k="solo">Solo</button><button data-k="rev">Reverb</button><button data-k="eco">Eco</button><button id="kill">Quitar carril</button></div>
 <div class="bar"><input id="vol" type="range" min="0" max="2" step=".05" style="grid-column:span 2" aria-label="Volumen del carril"><button id="bfx">Mis FX</button><button id="bap">Autopitch</button></div>
 <div class="bar"><button id="new">+ Carril</button><button id="home">Inicio</button><button id="rec" aria-label="Grabar"></button><button id="play">Escuchar</button><button id="stop">Pausa</button></div>
+</main>
+<nav class="bar"><button data-go="home">Inicio</button><button data-go="studio">Recording</button><button data-go="projects">Proyectos</button></nav>
+<dialog id="ded"><h3>Editar proyecto</h3><input id="ename" class="txt" placeholder="Nombre del proyecto"><label>Foto <input id="ephoto" type="file" accept="image/*"></label><div class="bar"><button id="esave">Guardar</button><button class="x">Cerrar</button></div></dialog>
 <dialog id="dfx"><h3>Mis FX</h3><select id="pre"></select><div id="sl"></div><input id="pname" placeholder="Nombre del efecto"><div class="bar"><button id="psave">Guardar FX</button><button id="papply">Aplicar al carril</button><button id="pclear">Quitar</button><button class="x">Cerrar</button></div></dialog>
 <dialog id="dap"><h3>Autopitch</h3><p>Se aplica al fragmento seleccionado. Úsalo en voz sola.</p><label>Tono <select id="key"></select></label><label>Escala <select id="scale"><option value="0,2,4,5,7,9,11">Mayor</option><option value="0,2,3,5,7,8,10">Menor</option><option value="0,1,2,3,4,5,6,7,8,9,10,11">Cromática</option></select></label><label>Fuerza <input id="str" type="range" min="0" max="1" step=".05" value=".8"></label><div class="bar"><button id="apply">Aplicar</button><button class="x">Cerrar</button></div></dialog>
 <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
@@ -54,7 +73,9 @@ const make=name=>({name,color:color(),vol:1,mute:false,solo:false,rev:false,eco:
 const end=()=>Math.max(0,...tracks.flatMap(t=>t.clips.map(c=>c.start+c.dur)));
 const snap=()=>tracks.map(t=>({...t,clips:t.clips.map(c=>({...c}))}));
 const remember=()=>{hist.push(snap());if(hist.length>30)hist.shift()};
-function save(){if(!db)return;try{db.transaction('s','readwrite').objectStore('s').put(tracks.map(t=>({...t,clips:t.clips.map(({buf,...c})=>c)})),'t')}catch(e){say('No se pudo guardar. Exporta tu audio.')}}
+let proj=null,projects={},pending=false;
+const store=(fn)=>{if(db)try{fn(db.transaction('s','readwrite').objectStore('s'))}catch(e){say('No se pudo guardar. Exporta tu audio.')}};
+function save(){if(!proj||(!end()&&!projects[proj.id]))return;proj.tracks=tracks.map(t=>({...t,clips:t.clips.map(({buf,...c})=>c)}));proj.updated=Date.now();projects[proj.id]=proj;store(o=>o.put(proj,'p:'+proj.id))}
 function done(){save();draw()}
 
 function addTrack(name){if(tracks.length>=MAX){say('Máximo 15 carriles.');return null}const t=make(name||'Carril '+(tracks.length+1));tracks.push(t);sel=tracks.length-1;clip=null;return t}
@@ -106,7 +127,7 @@ $('rec').onclick=async()=>{
   const t=tracks[sel]||addTrack();
   try{const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
     const parts=[],r=new MediaRecorder(st),start=cur;r.ondataavailable=e=>parts.push(e.data);
-    r.onstop=async()=>{st.getTracks().forEach(x=>x.stop());try{const blob=new Blob(parts,{type:r.mimeType}),buf=await decode(blob);remember();t.clips.push(clip={blob,buf,start,from:0,dur:buf.duration});say('Grabación lista.');done()}catch(e){say('No se pudo guardar la toma. Graba otra vez.')}};
+    r.onstop=async()=>{pending=true;st.getTracks().forEach(x=>x.stop());try{const blob=new Blob(parts,{type:r.mimeType}),buf=await decode(blob);remember();t.clips.push(clip={blob,buf,start,from:0,dur:buf.duration});say('Grabación lista.');done()}catch(e){say('No se pudo guardar la toma. Graba otra vez.')}pending=false};
     r.start();mr=r;run();$('rec').className='on';say('Grabando en '+t.name);draw()
   }catch(e){say('Permite el micrófono en el navegador.')}
   busy=false};
@@ -126,7 +147,7 @@ document.querySelectorAll('[data-k]').forEach(b=>b.onclick=edit(()=>{const t=tra
 $('vol').onchange=e=>{const v=+e.target.value;edit(()=>{if(!tracks[sel])return false;tracks[sel].vol=v})()};
 $('metro').onclick=e=>{metro=!metro;e.target.className=metro?'on':''};
 document.querySelectorAll('input[type=file]').forEach(i=>i.onchange=async()=>{const f=i.files[0],n=i.dataset.n;i.value='';if(!f||mr)return;stop();if(tracks.length>=MAX)return say('Máximo 15 carriles.');
-  try{const buf=await decode(f);remember();const t=addTrack(n||f.name);t.clips.push({blob:f,buf,start:0,from:0,dur:buf.duration});done();say(t.name+' importado.')}catch(e){say('No se pudo leer ese audio. Prueba con MP3 o WAV.')}});
+  try{const at=proj,buf=await decode(f);if(at!==proj)return;remember();const t=addTrack(n||f.name);t.clips.push({blob:f,buf,start:0,from:0,dur:buf.duration});done();say(t.name+' importado.')}catch(e){say('No se pudo leer ese audio. Prueba con MP3 o WAV.')}});
 
 $('exp').onclick=async()=>{if(mr)return;stop();if(!end())return say('No hay nada que exportar.');say('Preparando el MP3…');
   try{const rate=44100,c=new OfflineAudioContext(2,Math.ceil((end()+2)*rate),rate);schedule(c,0,0);
@@ -137,49 +158,38 @@ $('exp').onclick=async()=>{if(mr)return;stop();if(!end())return say('No hay nada
     const l=document.createElement('a');l.href=URL.createObjectURL(new Blob(parts,{type:'audio/mpeg'}));l.download='mi-cover.mp3';document.body.append(l);l.click();l.remove();say('MP3 exportado.')
   }catch(e){say('No se exportó. Inténtalo otra vez.')}};
 
-new Promise(res=>{try{const r=indexedDB.open('muse',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}}).then(d=>{
-  db=d;if(!d){addTrack();return draw()}const q=d.transaction('s').objectStore('s').get('t');
-  q.onsuccess=async()=>{for(const o of q.result||[]){try{
-      const t={...make(o.name),...o},list=o.clips||[{blob:o.blob,start:(o.off||0)/1000,from:0}];delete t.blob;delete t.off;t.clips=[];
-      for(const c of list){const buf=await decode(c.blob),start=Math.max(0,c.start);t.clips.push({...c,buf,start,dur:c.dur||buf.duration})}
-      tracks.push(t)}catch(e){}}
-    if(!tracks.length)addTrack();sel=0;draw()}});
-const P=[['low','Graves',-12,12,1,0],['high','Agudos',-12,12,1,0],['comp','Compresor',0,1,.05,0],['dist','Distorsión',0,1,.05,0],['rev','Reverb',0,1,.05,0],['eco','Eco',0,1,.05,0],['time','Tiempo del eco',.05,.8,.05,.25]];
-for(const[k,n,a,b,st,v]of P){const l=document.createElement('label');l.textContent=n;const i=document.createElement('input');Object.assign(i,{type:'range',id:'f_'+k,min:a,max:b,step:st,value:v});l.append(i);$('sl').append(l)}
-let presets={};try{presets=JSON.parse(localStorage.getItem('coverly-fx'))||{}}catch(e){}
-const read=()=>Object.fromEntries(P.map(p=>[p[0],+$('f_'+p[0]).value]));
-const fill=f=>P.forEach(p=>$('f_'+p[0]).value=f?f[p[0]]:p[5]);
-const list=()=>{$('pre').textContent='';$('pre').append(new Option('Nuevo efecto',''),...Object.keys(presets).map(n=>new Option(n,n)))};list();
-$('pre').onchange=e=>{fill(presets[e.target.value]);$('pname').value=e.target.value};
-$('bfx').onclick=()=>{if(mr||!tracks[sel])return;stop();fill(tracks[sel].fx);$('dfx').showModal()};
-$('psave').onclick=()=>{const n=$('pname').value.trim();if(!n){$('pname').placeholder='Escribe un nombre primero';return}presets[n]=read();try{localStorage.setItem('coverly-fx',JSON.stringify(presets))}catch(e){}list();$('pre').value=n;$('psave').textContent='Guardado';setTimeout(()=>$('psave').textContent='Guardar FX',1500)};
-$('papply').onclick=()=>{const f=read();edit(()=>{tracks[sel].fx=f})();$('dfx').close();say('Efecto aplicado. Toca Escuchar.')};
-$('pclear').onclick=()=>{edit(()=>{delete tracks[sel].fx})();$('dfx').close()};
-document.querySelectorAll('.x').forEach(b=>b.onclick=()=>b.closest('dialog').close());
-
-['Do','Do#','Re','Re#','Mi','Fa','Fa#','Sol','Sol#','La','La#','Si'].forEach((n,i)=>$('key').append(new Option(n,i)));
-function tune(x,sr,key,scale,str){
-  const N=x.length,hop=sr*.01|0,D=4,r=sr/D,f=[];
-  for(let p=0;p<N;p+=hop){const W=r*.03|0,max=r/70|0,y=i=>x[p+i*D]||0,v=[];let best=0;
-    for(let L=r/800|0;L<=max;L++){let a=0,b=0,c=0;for(let i=0;i<W;i++){const m=y(i),n=y(i+L);a+=m*n;b+=m*m;c+=n*n}v[L]=b>W*1e-4?a/Math.sqrt(b*c+1e-12):0;if(v[L]>best)best=v[L]}
-    let hz=0;if(best>.6){let L=(r/800|0)+1;while(L<max&&!(v[L]>best*.9&&v[L]>=v[L-1]&&v[L]>=v[L+1]))L++;if(L<max){const d=v[L-1]-2*v[L]+v[L+1];hz=r/(L+(d?(v[L-1]-v[L+1])/(2*d):0))}}f.push(hz)}
-  const at=p=>f[Math.min(f.length-1,p/hop|0)],marks=[];
-  for(let p=0;p<N;){const hz=at(p),T=Math.round(hz?sr/hz:sr*.01);marks.push([p,T,hz]);p+=T}
-  const out=new Float32Array(N),sum=new Float32Array(N);let j=0;
-  for(let s=0;s<N;){while(j<marks.length-1&&Math.abs(marks[j+1][0]-s)<=Math.abs(marks[j][0]-s))j++;
-    const[m,T,hz]=marks[j];let ratio=1;
-    if(hz){const n=69+12*Math.log2(hz/440);let t=n,d=99;for(let q=Math.floor(n)-3;q<=n+3;q++)if(scale.includes(((q-key)%12+12)%12)&&Math.abs(q-n)<d){d=Math.abs(q-n);t=q}ratio=2**((t-n)*str/12)}
-    const c=Math.round(s);for(let i=-T;i<T;i++){const o=c+i,a=m+i;if(o<0||o>=N||a<0||a>=N)continue;const w=.5+.5*Math.cos(Math.PI*i/T);out[o]+=x[a]*w;sum[o]+=w}
-    s+=T/ratio}
-  for(let i=0;i<N;i++)if(sum[i]>1e-3)out[i]/=sum[i];return out}
-function wav(a,sr){const v=new DataView(new ArrayBuffer(44+a.length*2)),w=(o,t)=>[...t].forEach((ch,i)=>v.setUint8(o+i,ch.charCodeAt(0)));
-  w(0,'RIFF');v.setUint32(4,36+a.length*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,a.length*2,true);
-  a.forEach((x,i)=>v.setInt16(44+i*2,Math.max(-1,Math.min(1,x))*32767,true));return new Blob([v],{type:'audio/wav'})}
-$('bap').onclick=()=>{if(mr)return;if(!clip)return need();stop();$('dap').showModal()};
-$('apply').onclick=()=>{$('dap').close();say('Afinando… puede tardar.');const target=clip,i=sel;
-  setTimeout(()=>{try{const sr=target.buf.sampleRate,from=target.from*sr|0,x=target.buf.getChannelData(0).slice(from,from+(target.dur*sr|0));
-    const y=tune(x,sr,+$('key').value,$('scale').value.split(',').map(Number),+$('str').value),buf=ctx().createBuffer(1,y.length,sr);buf.copyToChannel(y,0);
-    if(!tracks[i]||!tracks[i].clips.includes(target))return;remember();Object.assign(target,{buf,blob:wav(y,sr),from:0,dur:buf.duration});done();say('Autopitch aplicado. Si no te gusta, toca Deshacer.')
-  }catch(e){say('No se pudo afinar. Prueba con un fragmento más corto.')}},50)};
+function show(v){for(const id of['home','studio','projects'])$(id).hidden=id!==v;document.querySelectorAll('[data-go]').forEach(b=>b.className=b.dataset.go===v?'on':'')}
+const fresh=()=>({id:Date.now().toString(36),name:'Cover '+(Object.keys(projects).length+1),photo:'',tracks:[]});
+async function openStudio(p){
+  stop();$('loading').hidden=false;const wait=new Promise(r=>setTimeout(r,700));
+  proj=p;tracks=[];hist=[];sel=0;clip=null;cur=0;
+  for(const o of p.tracks){const t={...make(o.name),...o};delete t.blob;delete t.off;t.clips=[];
+    for(const c of o.clips||[{blob:o.blob,start:(o.off||0)/1000,from:0}]){try{const buf=await decode(c.blob),start=Math.max(0,c.start);t.clips.push({...c,buf,start,dur:c.dur||buf.duration})}catch(e){say('Un audio no se pudo abrir.')}}
+    tracks.push(t)}
+  if(!tracks.length)addTrack();sel=0;await wait;show('studio');$('loading').hidden=true;draw();$('area').scrollLeft=0}
+function listProjects(){
+  $('plist').textContent='';const all=Object.values(projects).sort((a,b)=>b.updated-a.updated);
+  if(!all.length)$('plist').textContent='Aún no tienes proyectos. Toca Recording para crear el primero.';
+  const el=(tag,cls,text,to)=>{const n=document.createElement(tag);n.className=cls;n.textContent=text;to.append(n);return n};
+  for(const p of all){const card=el('div','card','',$('plist')),top=el('div','top','',card),pic=el('div','pic','',top);if(p.photo)pic.style.backgroundImage=`url(${p.photo})`;
+    el('strong','',p.name,top);const row=el('div','bar','',card);
+    el('button','','Studio',row).onclick=()=>openStudio(p);
+    el('button','','Edición',row).onclick=()=>{editing=p;$('ename').value=p.name;$('ephoto').value='';$('ded').showModal()};
+    const d=el('button','','Eliminar',row);d.onclick=()=>{if(!d.classList.contains('on')){d.className='on';d.textContent='¿Seguro?';return}
+      delete projects[p.id];store(o=>o.delete('p:'+p.id));if(proj&&proj.id===p.id){proj=null;tracks=[]}listProjects()}}}
+let editing=null;
+$('esave').onclick=async()=>{const p=editing,f=$('ephoto').files[0];
+  if(f){try{const img=await createImageBitmap(f),c=document.createElement('canvas'),k=Math.min(1,400/Math.max(img.width,img.height));c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);p.photo=c.toDataURL('image/jpeg',.8)}catch(e){}}
+  p.name=$('ename').value.trim()||p.name;store(o=>o.put(p,'p:'+p.id));$('ded').close();listProjects()};
+function go(v){if(mr||pending){say('Pausa la grabación primero.');return}stop();
+  if(v==='studio')return proj?show('studio'):openStudio(fresh());
+  if(v==='projects')listProjects();show(v)}
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>ready.then(()=>go(b.dataset.go)));
+$('start').onclick=()=>{ctx();ready.then(()=>openStudio(fresh()))};
+const ready=new Promise(res=>{try{const r=indexedDB.open('muse',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}}).then(d=>new Promise(res=>{
+  db=d;if(!d)return res();const o=d.transaction('s').objectStore('s'),keys=o.getAllKeys(),vals=o.getAll();
+  vals.onsuccess=()=>{vals.result.forEach((v,i)=>{const k=keys.result[i];if(String(k).startsWith('p:'))projects[v.id]=v;
+    else if(k==='t'&&v.length){const p={...fresh(),name:'Mi primer cover',tracks:v,updated:Date.now()};projects[p.id]=p;store(x=>{x.put(p,'p:'+p.id);x.delete('t')})}});res()};vals.onerror=()=>res()}));
+show('home');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
