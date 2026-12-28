@@ -59,6 +59,9 @@ header{flex-wrap:wrap}
 #cursor{touch-action:none;pointer-events:auto;width:32px;margin-left:-15px;background:linear-gradient(90deg,transparent 15px,#fff 15px 17px,transparent 17px)}
 #cursor::before{margin-left:1px;width:30px;height:30px}
 .bar:has(#pos){display:flex}
+.tag{color:#ff4f9a;font-weight:700;font-size:11px;line-height:1.2;margin-top:2px}
+.fx.act .fxpic{outline:4px solid #ff4f9a;outline-offset:2px;box-shadow:0 0 16px #ff4f9a}.fx.act .fxn{color:#ff4f9a;font-weight:700}
+#lgrid{padding-inline:6px}
 </style></head><body>
 <section id="home" class="view"><div class="hero"><div class="logo"></div><h2>Coverly</h2><p>Graba tus covers, mezcla tus voces y dales tu estilo. Sin cuentas.</p><button id="start">Start recording</button></div></section>
 <section id="projects" class="view" hidden><h2>Mis proyectos</h2><div id="plist"></div></section>
@@ -108,7 +111,7 @@ function draw(){
   const w=Math.max(innerWidth,(Math.max(end(),cur)+10)*PX);$('grid').style.width=w+84+'px';$('ruler').style.width=w+'px';$('lanes').textContent='';$('ruler').textContent='';for(let q=0;q<w/PX;q+=5){const n=document.createElement('span');n.textContent=(q/60|0)+':'+String(q%60).padStart(2,'0');n.style.cssText=`position:absolute;left:${q*PX+3}px;top:2px;font-size:11px;pointer-events:none`;$('ruler').append(n)}
   tracks.forEach((t,i)=>{
     const lane=document.createElement('div');lane.className='lane'+(i===sel?' sel':'');lane.style.setProperty('--c',t.color);
-    const n=document.createElement('div');n.className='name';n.textContent=t.name+(t.mute?' (silencio)':'');n.onclick=()=>{sel=i;clip=null;draw()};
+    const n=document.createElement('div');n.className='name';n.textContent=t.name+(t.mute?' (silencio)':'');if(t.fx){const b=document.createElement('div');b.className='tag';b.textContent='('+(t.fxName||'FX')+')';n.append(b)}n.onclick=()=>{sel=i;clip=null;draw()};
     const box=document.createElement('div');box.className='clips';box.onclick=e=>{if(e.target===box){sel=i;clip=null;move((e.clientX-box.getBoundingClientRect().left)/PX);draw()}};
     t.clips.forEach(c=>{
       const cv=document.createElement('canvas');cv.width=Math.min(4000,Math.max(2,c.dur*PX|0));cv.height=55;cv.style.cssText=`left:${c.start*PX}px;width:${c.dur*PX}px`;if(c===clip)cv.className='sel';
@@ -278,9 +281,9 @@ function library(){
   const el=(tag,cls,text,to)=>{const n=document.createElement(tag);n.className=cls;n.textContent=text;to.append(n);return n};
   for(const name of [...Object.keys(presets).filter(n=>!BASE[n]).reverse(),...Object.keys(BASE)]){
     const m=meta[name]||{};if(m.gone||onlyFav&&!m.fav||!name.toLowerCase().includes(q))continue;
-    const card=el('div','fx','',$('lgrid')),pic=el('button','fxpic','',card);pic.style.backgroundImage=`url(${m.img||'icon-512.png'})`;pic.setAttribute('aria-label','Aplicar '+name);
+    const on=!!(tracks[sel]&&tracks[sel].fx&&tracks[sel].fxName===name),card=el('div',on?'fx act':'fx','',$('lgrid')),pic=el('button','fxpic','',card);pic.style.backgroundImage=`url(${m.img||'icon-512.png'})`;pic.setAttribute('aria-label','Aplicar '+name);
     pic.onclick=()=>{edit(()=>{tracks[sel].fx={...presets[name]};tracks[sel].fxName=name})();$('dlib').close();say(name+' aplicado a '+tracks[sel].name+'.')};
-    el('span','fxn',name,card);const row=el('div','fxr','',card);
+    el('span','fxn',(on?'✓ ':'')+name,card);const row=el('div','fxr','',card);
     el('button','',m.fav?'★':'☆',row).onclick=()=>{meta[name]={...m,fav:!m.fav};keep();library()};
     el('button','','Editar',row).onclick=()=>editor(name);
     const d=el('button','','🗑',row);d.setAttribute('aria-label','Eliminar '+name);d.onclick=()=>{if(d.textContent==='🗑'){d.textContent='¿Sí?';d.classList.add('on');return}erase(name);library()}}
