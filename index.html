@@ -52,7 +52,7 @@ header{flex-wrap:wrap}
 #dlib[open]{display:flex;flex-direction:column}.lh{display:flex;align-items:center;justify-content:space-between;font-size:18px;padding-bottom:10px}.lh b{border-bottom:3px solid #ff4f9a;padding-bottom:6px}
 #lgrid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:14px;align-content:start;padding-block:10px}
 .fx{min-width:0}.fxpic{display:block;width:100%;aspect-ratio:1;border-radius:12px;background:#1c0b13 center/cover}
-.fxn{display:block;font-size:13px;margin:6px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fxr{display:flex;gap:4px}.fxr button{padding:5px 8px;font-size:12px;flex:1}
+.fxn{display:block;font-size:13px;margin:6px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fxr{display:flex;gap:4px}.fxr button{padding:5px 2px;font-size:12px;flex:1}
 #studio.lyr>:not(#tabs,#lyr,#msg,.bar:has(#rec)){display:none!important}#studio.lyr #new,#studio.lyr #home{visibility:hidden}
 #lyr{flex:1;min-height:0;resize:none;font:20px/1.7 system-ui,sans-serif;text-align:center}
 #ruler{height:44px}
@@ -74,14 +74,14 @@ header{flex-wrap:wrap}
 <p id="msg">Arrastra la regla para mover el cursor.</p>
 <div class="bar"><button id="cut">Cortar</button><button id="copy">Copiar</button><button id="paste">Pegar</button><button id="del">Borrar</button><button id="undo">Deshacer</button><button id="redo">Rehacer</button></div>
 <div class="bar"><button data-k="mute">Silenciar</button><button data-k="solo">Solo</button><button data-k="rev">Reverb</button><button data-k="eco">Eco</button><button id="kill">Quitar carril</button></div>
-<div class="bar"><input id="vol" type="range" min="0" max="2" step=".05" style="grid-column:span 2" aria-label="Volumen del carril"><button id="bfx">FX</button><button id="bap">Autopitch</button><button id="noise">Quitar ruido</button></div>
+<div class="bar"><input id="vol" type="range" min="0" max="2" step=".05" style="grid-column:span 2" aria-label="Volumen del carril"><button id="bfx">FX</button><button id="bap">Autopitch</button><button id="noise">Quitar ruido</button><button id="nofx">Quitar efectos</button></div>
 <div class="bar"><button id="new">+ Carril</button><button id="home">Inicio</button><button id="rec" aria-label="Grabar"></button><button id="play">Escuchar</button><button id="stop">Pausa</button></div>
 </main>
 <nav class="bar"><button data-go="home">Inicio</button><button data-go="studio">Recording</button><button data-go="projects">Proyectos</button></nav>
 <dialog id="ded"><h3>Editar proyecto</h3><input id="ename" class="txt" placeholder="Nombre del proyecto"><div id="prev" class="pic" style="width:120px;height:120px;margin:10px auto"></div><label>Foto <input id="ephoto" type="file" accept="image/*"></label><div class="bar"><button id="esave">Guardar</button><button class="x">Cerrar</button></div></dialog>
 <dialog id="dlib"><div class="lh"><button id="lfav">☆</button><b>Mis preajustes</b><button class="x">✕</button></div>
 <input id="lq" class="txt" placeholder="Buscar preajuste" hidden><div id="lgrid"></div>
-<div class="bar"><button id="loff">Quitar FX</button><button id="lnew">+ Crear</button><button id="lfind" aria-label="Buscar">🔍</button></div></dialog>
+<div class="bar"><button id="loff">Quitar del carril</button><button id="lnew">+ Crear</button><button id="lfind" aria-label="Buscar">🔍</button></div></dialog>
 <dialog id="dfx"><h3>Crear FX</h3><input id="pname" class="txt" placeholder="Nombre del preajuste"><label>Imagen <input id="pimg" type="file" accept="image/*"></label><div id="sl"></div><div class="bar"><button id="psave">Guardar</button><button id="pdel">Eliminar</button><button class="x">Cerrar</button></div></dialog>
 <dialog id="dap"><h3>Autopitch</h3><p>Se aplica al fragmento seleccionado. Úsalo en voz sola.</p><label>Tono <select id="key"></select></label><label>Escala <select id="scale"><option value="0,2,4,5,7,9,11">Mayor</option><option value="0,2,3,5,7,8,10">Menor</option><option value="0,1,2,3,4,5,6,7,8,9,10,11">Cromática</option></select></label><label>Fuerza <input id="str" type="range" min="0" max="1" step=".05" value=".5"></label><label>Suavidad <input id="soft" type="range" min="0" max="1" step=".05" value=".7"></label><div class="bar"><button id="apply">Aplicar</button><button id="untune">Quitar</button><button class="x">Cerrar</button></div></dialog>
 <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
@@ -272,37 +272,41 @@ const read=()=>Object.fromEntries(P.map(p=>[p[0],+$('f_'+p[0]).value]));
 const fill=f=>P.forEach(p=>$('f_'+p[0]).value=f&&f[p[0]]!==undefined?f[p[0]]:p[5]);
 let meta={},onlyFav=false,edName='',edImg='';try{meta=JSON.parse(localStorage.getItem('coverly-fxm'))||{}}catch(e){}
 const keep=()=>{try{localStorage.setItem('coverly-fx',JSON.stringify(presets));localStorage.setItem('coverly-fxm',JSON.stringify(meta))}catch(e){alert('No hay espacio para guardar el preajuste.')}};
+function erase(n){if(BASE[n])meta[n]={...meta[n],gone:true};else{delete presets[n];delete meta[n]}keep()}
 function library(){
   const q=$('lq').value.trim().toLowerCase();$('lgrid').textContent='';
   const el=(tag,cls,text,to)=>{const n=document.createElement(tag);n.className=cls;n.textContent=text;to.append(n);return n};
   for(const name of [...Object.keys(presets).filter(n=>!BASE[n]).reverse(),...Object.keys(BASE)]){
-    const m=meta[name]||{};if(onlyFav&&!m.fav||!name.toLowerCase().includes(q))continue;
+    const m=meta[name]||{};if(m.gone||onlyFav&&!m.fav||!name.toLowerCase().includes(q))continue;
     const card=el('div','fx','',$('lgrid')),pic=el('button','fxpic','',card);pic.style.backgroundImage=`url(${m.img||'icon-512.png'})`;pic.setAttribute('aria-label','Aplicar '+name);
     pic.onclick=()=>{edit(()=>{tracks[sel].fx={...presets[name]};tracks[sel].fxName=name})();$('dlib').close();say(name+' aplicado a '+tracks[sel].name+'.')};
     el('span','fxn',name,card);const row=el('div','fxr','',card);
     el('button','',m.fav?'★':'☆',row).onclick=()=>{meta[name]={...m,fav:!m.fav};keep();library()};
-    el('button','','Editar',row).onclick=()=>editor(name)}
+    el('button','','Editar',row).onclick=()=>editor(name);
+    const d=el('button','','🗑',row);d.setAttribute('aria-label','Eliminar '+name);d.onclick=()=>{if(d.textContent==='🗑'){d.textContent='¿Sí?';d.classList.add('on');return}erase(name);library()}}
+  if(Object.keys(BASE).some(n=>meta[n]&&meta[n].gone))el('button','','Restaurar básicos',$('lgrid')).onclick=()=>{for(const n in BASE)if(meta[n])meta[n].gone=false;keep();library()}
   if(!$('lgrid').children.length)el('p','','No hay preajustes aquí.',$('lgrid'))}
 function editor(name){
   let n=1;while(presets['Mi preset ('+n+')'])n++;
   edName=name;edImg=(name&&meta[name]&&meta[name].img)||'';fill(name?presets[name]:tracks[sel].fx);$('pname').value=name||'Mi preset ('+n+')';$('pimg').value='';
-  $('pdel').hidden=!name||!!BASE[name];values();$('pdel').textContent='Eliminar';$('dfx').showModal()}
+  $('pdel').hidden=!name;values();$('pdel').textContent='Eliminar';$('dfx').showModal()}
 $('bfx').onclick=()=>{if(mr||!tracks[sel])return;stop();library();$('dlib').showModal()};
 $('lnew').onclick=()=>editor('');
 $('lfav').onclick=()=>{onlyFav=!onlyFav;$('lfav').textContent=onlyFav?'★':'☆';library()};
 $('lfind').onclick=()=>{$('lq').hidden=!$('lq').hidden;$('lq').value='';if(!$('lq').hidden)$('lq').focus();library()};
 $('lq').oninput=library;
-$('loff').onclick=()=>{edit(()=>{delete tracks[sel].fx})();$('dlib').close();say('FX quitado.')};
+$('nofx').onclick=()=>{if(mr)return;const t=tracks[sel];if(!t||!(t.fx||t.rev||t.eco))return say('Este carril no tiene efectos.');edit(()=>{delete t.fx;delete t.fxName;t.rev=t.eco=false})();say('Efectos quitados de '+t.name+'.')};
+$('loff').onclick=()=>{$('dlib').close();$('nofx').onclick()};
 $('pimg').onchange=()=>{const f=$('pimg').files[0];if(!f)return;const url=URL.createObjectURL(f),img=new Image();
   img.onload=()=>{const c=document.createElement('canvas'),k=Math.min(img.width,img.height);c.width=c.height=240;c.getContext('2d').drawImage(img,(img.width-k)/2,(img.height-k)/2,k,k,0,0,240,240);edImg=c.toDataURL('image/jpeg',.8);URL.revokeObjectURL(url)};
   img.onerror=()=>alert('No se pudo abrir esa imagen.');img.src=url};
 $('psave').onclick=()=>{const n=$('pname').value.trim()||edName||'Mi preset',f=read();
   if(n!==edName&&presets[n]&&!confirm('Ya existe un preajuste con ese nombre. ¿Reemplazarlo?'))return;
   const old=meta[edName]||{};if(edName&&n!==edName&&!BASE[edName]){delete presets[edName];delete meta[edName]}
-  presets[n]=f;meta[n]={...old,img:edImg};keep();
+  presets[n]=f;meta[n]={...old,img:edImg,gone:false};keep();
   const used=tracks.filter(t=>edName&&t.fxName===edName);if(used.length){remember();used.forEach(t=>{t.fx={...f};t.fxName=n});done()}
   $('dfx').close();library();say('Preajuste "'+n+'" guardado.')};
-$('pdel').onclick=()=>{if($('pdel').textContent!=='¿Seguro?'){$('pdel').textContent='¿Seguro?';return}delete presets[edName];delete meta[edName];keep();$('dfx').close();library()};
+$('pdel').onclick=()=>{if($('pdel').textContent!=='¿Seguro?'){$('pdel').textContent='¿Seguro?';return}erase(edName);$('dfx').close();library()};
 document.querySelectorAll('.x').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 
 ['Do','Do#','Re','Re#','Mi','Fa','Fa#','Sol','Sol#','La','La#','Si'].forEach((n,i)=>$('key').append(new Option(n,i)));
