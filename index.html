@@ -62,6 +62,7 @@ header{flex-wrap:wrap}
 .tag{color:#ff4f9a;font-weight:700;font-size:11px;line-height:1.2;margin-top:2px}
 .fx.act .fxpic{outline:4px solid #ff4f9a;outline-offset:2px;box-shadow:0 0 16px #ff4f9a}.fx.act .fxn{color:#ff4f9a;font-weight:700}
 #lgrid{padding-inline:6px}
+.fxr+.fxs,.fx .fxs{width:100%;margin-top:4px;padding:5px 2px;font-size:12px}#dlib .bar button{padding-inline:2px;font-size:13px}
 </style></head><body>
 <section id="home" class="view"><div class="hero"><div class="logo"></div><h2>Coverly</h2><p>Graba tus covers, mezcla tus voces y dales tu estilo. Sin cuentas.</p><button id="start">Start recording</button></div></section>
 <section id="projects" class="view" hidden><h2>Mis proyectos</h2><div id="plist"></div></section>
@@ -84,7 +85,7 @@ header{flex-wrap:wrap}
 <dialog id="ded"><h3>Editar proyecto</h3><input id="ename" class="txt" placeholder="Nombre del proyecto"><div id="prev" class="pic" style="width:120px;height:120px;margin:10px auto"></div><label>Foto <input id="ephoto" type="file" accept="image/*"></label><div class="bar"><button id="esave">Guardar</button><button class="x">Cerrar</button></div></dialog>
 <dialog id="dlib"><div class="lh"><button id="lfav">☆</button><b>Mis preajustes</b><button class="x">✕</button></div>
 <input id="lq" class="txt" placeholder="Buscar preajuste" hidden><div id="lgrid"></div>
-<div class="bar"><button id="loff">Quitar del carril</button><button id="lnew">+ Crear</button><button id="lfind" aria-label="Buscar">🔍</button></div></dialog>
+<div class="bar"><button id="loff">Quitar del carril</button><button id="lnew">+ Crear</button><button id="lpaste">Pegar enlace</button><button id="lfind" aria-label="Buscar">🔍</button></div></dialog>
 <dialog id="dfx"><h3>Crear FX</h3><input id="pname" class="txt" placeholder="Nombre del preajuste"><label>Imagen <input id="pimg" type="file" accept="image/*"></label><div id="sl"></div><div class="bar"><button id="psave">Guardar</button><button id="pdel">Eliminar</button><button class="x">Cerrar</button></div></dialog>
 <dialog id="dap"><h3>Autopitch</h3><p>Se aplica al fragmento seleccionado. Úsalo en voz sola.</p><label>Tono <select id="key"></select></label><label>Escala <select id="scale"><option value="0,2,4,5,7,9,11">Mayor</option><option value="0,2,3,5,7,8,10">Menor</option><option value="0,1,2,3,4,5,6,7,8,9,10,11">Cromática</option></select></label><label>Fuerza <input id="str" type="range" min="0" max="1" step=".05" value=".5"></label><label>Suavidad <input id="soft" type="range" min="0" max="1" step=".05" value=".7"></label><div class="bar"><button id="apply">Aplicar</button><button id="untune">Quitar</button><button class="x">Cerrar</button></div></dialog>
 <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
@@ -282,16 +283,17 @@ function library(){
   for(const name of [...Object.keys(presets).filter(n=>!BASE[n]).reverse(),...Object.keys(BASE)]){
     const m=meta[name]||{};if(m.gone||onlyFav&&!m.fav||!name.toLowerCase().includes(q))continue;
     const on=!!(tracks[sel]&&tracks[sel].fx&&tracks[sel].fxName===name),card=el('div',on?'fx act':'fx','',$('lgrid')),pic=el('button','fxpic','',card);pic.style.backgroundImage=`url(${m.img||'icon-512.png'})`;pic.setAttribute('aria-label','Aplicar '+name);
-    pic.onclick=()=>{edit(()=>{tracks[sel].fx={...presets[name]};tracks[sel].fxName=name})();$('dlib').close();say(name+' aplicado a '+tracks[sel].name+'.')};
+    pic.onclick=()=>{if($('studio').hidden||!tracks[sel])return alert('Abre un proyecto para aplicarlo a un carril.');edit(()=>{tracks[sel].fx={...presets[name]};tracks[sel].fxName=name})();$('dlib').close();say(name+' aplicado a '+tracks[sel].name+'.')};
     el('span','fxn',(on?'✓ ':'')+name,card);const row=el('div','fxr','',card);
     el('button','',m.fav?'★':'☆',row).onclick=()=>{meta[name]={...m,fav:!m.fav};keep();library()};
     el('button','','Editar',row).onclick=()=>editor(name);
+    el('button','fxs','Compartir',card).onclick=()=>share(name);
     const d=el('button','','🗑',row);d.setAttribute('aria-label','Eliminar '+name);d.onclick=()=>{if(d.textContent==='🗑'){d.textContent='¿Sí?';d.classList.add('on');return}erase(name);library()}}
   if(Object.keys(BASE).some(n=>meta[n]&&meta[n].gone))el('button','','Restaurar básicos',$('lgrid')).onclick=()=>{for(const n in BASE)if(meta[n])meta[n].gone=false;keep();library()}
   if(!$('lgrid').children.length)el('p','','No hay preajustes aquí.',$('lgrid'))}
 function editor(name){
   let n=1;while(presets['Mi preset ('+n+')'])n++;
-  edName=name;edImg=(name&&meta[name]&&meta[name].img)||'';fill(name?presets[name]:tracks[sel].fx);$('pname').value=name||'Mi preset ('+n+')';$('pimg').value='';
+  edName=name;edImg=(name&&meta[name]&&meta[name].img)||'';fill(name?presets[name]:tracks[sel]&&tracks[sel].fx);$('pname').value=name||'Mi preset ('+n+')';$('pimg').value='';
   $('pdel').hidden=!name;values();$('pdel').textContent='Eliminar';$('dfx').showModal()}
 $('bfx').onclick=()=>{if(mr||!tracks[sel])return;stop();library();$('dlib').showModal()};
 $('lnew').onclick=()=>editor('');
@@ -377,5 +379,21 @@ function drag(el){el.onpointerdown=e=>{if(mr)return;e.preventDefault();stop();el
     draw()}}}
 drag($('ruler'));drag($('cursor'));
 for(const[id,d]of[['back',-.1],['fwdc',.1]])$(id).onclick=()=>{if(mr)return;stop();move(cur+d);const x=cur*PX,a=$('area');if(x<a.scrollLeft||x>a.scrollLeft+a.clientWidth-100)a.scrollLeft=Math.max(0,x-100);draw()};
+async function share(name){
+  const data=btoa(unescape(encodeURIComponent(JSON.stringify({n:name,p:presets[name]})))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  const url=location.origin+location.pathname+'#fx='+data;
+  try{if(navigator.share)return await navigator.share({title:'FX de Coverly',text:'Te comparto mi FX "'+name+'" para Coverly',url})}catch(e){if(e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(url);alert('Enlace copiado. Pégalo donde quieras.')}catch(e){prompt('Copia este enlace:',url)}}
+function receive(text){const m=String(text).match(/#fx=([\w-]+)/);if(!m)return false;
+  try{const o=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')))));
+    const f=Object.fromEntries(P.map(([k,,a,b,,v])=>[k,Math.min(b,Math.max(a,Number.isFinite(o.p[k])?o.p[k]:v))]));
+    const base=String(o.n).trim().slice(0,40)||'FX compartido';
+    if(!confirm('¿Guardar el efecto "'+base+'" en tu biblioteca?'))return true;
+    let n=base,i=2;while(presets[n]&&JSON.stringify(presets[n])!==JSON.stringify(f))n=base+' ('+i++ +')';
+    presets[n]=f;meta[n]={...meta[n],gone:false};keep();onlyFav=false;$('lq').value='';library();if(!$('dlib').open)$('dlib').showModal()
+  }catch(e){alert('Ese enlace de FX está incompleto o dañado. Pide que te lo envíen otra vez.')}return true}
+const incoming=()=>{if(location.hash.startsWith('#fx=')){const h=location.hash;history.replaceState(null,'',location.pathname+location.search);receive(h)}};
+addEventListener('hashchange',incoming);setTimeout(incoming,100);
+$('lpaste').onclick=()=>{const t=prompt('Pega aquí el enlace del FX:');if(t&&!receive(t))alert('Ese enlace no contiene un FX de Coverly.')};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
