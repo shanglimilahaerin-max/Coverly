@@ -63,6 +63,8 @@ header{flex-wrap:wrap}
 .fx.act .fxpic{outline:4px solid #ff4f9a;outline-offset:2px;box-shadow:0 0 16px #ff4f9a}.fx.act .fxn{color:#ff4f9a;font-weight:700}
 #lgrid{padding-inline:6px}
 .fxr+.fxs,.fx .fxs{width:100%;margin-top:4px;padding:5px 2px;font-size:12px}#dlib .bar button{padding-inline:2px;font-size:13px}
+.lane{height:68px}.lane canvas{height:59px}.lane .name{padding:2px 4px;white-space:nowrap;line-height:1.25}.name .tag{overflow:hidden;text-overflow:ellipsis;margin:0}#studio>.bar{padding-block:3px}.bar>*{min-width:0}.bar button{padding-inline:2px;font-size:13px}.acts{display:flex;gap:4px;margin-top:2px}.acts button{padding:2px 0;line-height:1.2;flex:1;font-size:13px}
+.lane.sel{background:#ff4f9a33;box-shadow:inset 0 0 0 2px #ff4f9a}.lane.sel .name{background:#ff4f9a;color:#000}.lane.sel .tag{color:#000}.lane.sel .acts button{background:#000}
 </style></head><body>
 <section id="home" class="view"><div class="hero"><div class="logo"></div><h2>Coverly</h2><p>Graba tus covers, mezcla tus voces y dales tu estilo. Sin cuentas.</p><button id="start">Start recording</button></div></section>
 <section id="projects" class="view" hidden><h2>Mis proyectos</h2><div id="plist"></div></section>
@@ -78,10 +80,13 @@ header{flex-wrap:wrap}
 <p id="msg">Arrastra la regla para mover el cursor.</p>
 <div class="bar"><button id="cut">Cortar</button><button id="copy">Copiar</button><button id="paste">Pegar</button><button id="del">Borrar</button><button id="undo">Deshacer</button><button id="redo">Rehacer</button></div>
 <div class="bar"><button data-k="mute">Silenciar</button><button data-k="solo">Solo</button><button data-k="rev">Reverb</button><button data-k="eco">Eco</button><button id="kill">Quitar carril</button></div>
-<div class="bar"><input id="vol" type="range" min="0" max="2" step=".05" style="grid-column:span 2" aria-label="Volumen del carril"><button id="bfx">FX</button><button id="bap">Autopitch</button><button id="noise">Quitar ruido</button><button id="nofx">Quitar efectos</button></div>
+<div class="bar"><input id="vol" type="range" min="0" max="3" step=".05" style="grid-column:span 2" aria-label="Volumen del carril"><button id="bfx">FX</button><button id="bap">Autopitch</button><button id="noise">Quitar ruido</button><button id="nofx">Quitar efectos</button></div>
 <div class="bar"><button id="new">+ Carril</button><button id="home">Inicio</button><button id="rec" aria-label="Grabar"></button><button id="play">Escuchar</button><button id="stop">Pausa</button></div>
 </main>
 <nav class="bar"><button data-go="home">Inicio</button><button data-go="studio">Recording</button><button data-go="projects">Proyectos</button></nav>
+<dialog id="dmove"><h3>Mover carril</h3><div class="bar"><button id="up">⬆ Subir carril</button><button id="down">⬇ Bajar carril</button></div><div class="bar"><button class="x">Cerrar</button></div></dialog>
+<dialog id="dvol"><h3>Volumen del carril: <span id="tvn"></span></h3><input id="tvol" type="range" min="0" max="3" step=".05" style="width:100%;accent-color:#ff4f9a"><div class="bar"><button class="x">Listo</button></div></dialog>
+<dialog id="ddl"><h3>Descargar</h3><div class="bar"><button id="dmp3">MP3</button><button id="dvid">Video</button></div><div class="bar"><button class="x">Cerrar</button></div></dialog>
 <dialog id="ded"><h3>Editar proyecto</h3><input id="ename" class="txt" placeholder="Nombre del proyecto"><div id="prev" class="pic" style="width:120px;height:120px;margin:10px auto"></div><label>Foto <input id="ephoto" type="file" accept="image/*"></label><div class="bar"><button id="esave">Guardar</button><button class="x">Cerrar</button></div></dialog>
 <dialog id="dlib"><div class="lh"><button id="lfav">☆</button><b>Mis preajustes</b><button class="x">✕</button></div>
 <input id="lq" class="txt" placeholder="Buscar preajuste" hidden><div id="lgrid"></div>
@@ -112,15 +117,18 @@ function draw(){
   const w=Math.max(innerWidth,(Math.max(end(),cur)+10)*PX);$('grid').style.width=w+84+'px';$('ruler').style.width=w+'px';$('lanes').textContent='';$('ruler').textContent='';for(let q=0;q<w/PX;q+=5){const n=document.createElement('span');n.textContent=(q/60|0)+':'+String(q%60).padStart(2,'0');n.style.cssText=`position:absolute;left:${q*PX+3}px;top:2px;font-size:11px;pointer-events:none`;$('ruler').append(n)}
   tracks.forEach((t,i)=>{
     const lane=document.createElement('div');lane.className='lane'+(i===sel?' sel':'');lane.style.setProperty('--c',t.color);
-    const n=document.createElement('div');n.className='name';n.textContent=t.name+(t.mute?' (silencio)':'');if(t.fx){const b=document.createElement('div');b.className='tag';b.textContent='('+(t.fxName||'FX')+')';n.append(b)}n.onclick=()=>{sel=i;clip=null;draw()};
-    const box=document.createElement('div');box.className='clips';box.onclick=e=>{if(e.target===box){sel=i;clip=null;move((e.clientX-box.getBoundingClientRect().left)/PX);draw()}};
+    const n=document.createElement('div');n.className='name';n.textContent=t.name+(t.mute?' (silencio)':'');if(t.fx){const b=document.createElement('div');b.className='tag';b.textContent='('+(t.fxName||'FX')+')';n.append(b)}n.onclick=()=>{sel=i;clip=null;draw()};const acts=document.createElement('div');acts.className='acts';
+    for(const[ico,label,dlg]of[['↕','Subir o bajar carril','#dmove'],['🎚️','Volumen del carril','#dvol']]){const b=document.createElement('button');b.textContent=ico;b.setAttribute('aria-label',label);
+      b.onclick=e=>{e.stopPropagation();if(mr)return;stop();sel=i;clip=null;draw();if(dlg==='#dvol'){$('tvol').value=t.vol;$('tvn').textContent=Math.round(t.vol*100)+'%'}document.querySelector(dlg).showModal()};acts.append(b)}
+    n.append(acts);
+    const box=document.createElement('div');box.className='clips';box.onclick=e=>{if(e.target===box){sel=i;clip=null;draw()}};
     t.clips.forEach(c=>{
       const cv=document.createElement('canvas');cv.width=Math.min(4000,Math.max(2,c.dur*PX|0));cv.height=55;cv.style.cssText=`left:${c.start*PX}px;width:${c.dur*PX}px`;if(c===clip)cv.className='sel';
       const g=cv.getContext('2d'),a=c.buf.getChannelData(0),r=c.buf.sampleRate;g.fillStyle='#000';
       for(let x=0;x<cv.width;x+=3){let m=0;const from=(c.from+x/cv.width*c.dur)*r|0,to=from+(c.dur*r*3/cv.width|0);for(let j=from;j<to&&j<a.length;j+=32)m=Math.max(m,Math.abs(a[j]));g.fillRect(x,27-m*25,2,m*50+1)}
       cv.onpointerdown=e=>{if(mr)return;stop();sel=i;clip=c;const x=e.clientX,y=e.clientY,s=c.start,before=snap();let moved=false;cv.setPointerCapture(e.pointerId);
         cv.onpointermove=ev=>{if(Math.abs(ev.clientX-x)>5||Math.abs(ev.clientY-y)>20)moved=true;if(moved){c.start=stick(c,Math.max(0,s+(ev.clientX-x)/PX));cv.style.left=c.start*PX+'px';cv.style.zIndex=9;cv.style.transform=`translateY(${ev.clientY-y}px)`}};
-        cv.onpointerup=cv.onpointercancel=ev=>{cv.onpointermove=cv.onpointerup=cv.onpointercancel=null;if(moved){log(before);const to=Math.max(0,Math.min(tracks.length-1,i+Math.round((ev.clientY-y)/65)));if(to!==i&&ev.type==='pointerup'){t.clips.splice(t.clips.indexOf(c),1);tracks[to].clips.push(c);sel=to}}else move(s+(ev.clientX-cv.getBoundingClientRect().left)/PX);done()}};
+        cv.onpointerup=cv.onpointercancel=ev=>{cv.onpointermove=cv.onpointerup=cv.onpointercancel=null;if(moved){log(before);const to=Math.max(0,Math.min(tracks.length-1,i+Math.round((ev.clientY-y)/69)));if(to!==i&&ev.type==='pointerup'){t.clips.splice(t.clips.indexOf(c),1);tracks[to].clips.push(c);sel=to}}done()}};
       box.append(cv)});
     lane.append(n,box);$('lanes').append(lane)});
   const t=tracks[sel];document.querySelectorAll('[data-k]').forEach(b=>b.className=t&&t[b.dataset.k]?'on':'');$('vol').value=t?t.vol:1;move(cur);
@@ -138,18 +146,21 @@ function schedule(c,from,at){
   const dest=c===ac?bus().g:c.destination,solo=tracks.some(t=>t.solo),out=[];
   for(const t of tracks){if(solo?!t.solo:t.mute)continue;
     const g=c.createGain();g.gain.value=t.vol;g.connect(dest);const input=t.fx?chain(c,t.fx,g):g;
-    if(t.eco){const d=c.createDelay(),f=c.createGain();d.delayTime.value=.28;f.gain.value=.35;g.connect(d);d.connect(f);f.connect(d);d.connect(dest)}
-    if(t.rev){const n=c.sampleRate*2,ir=c.createBuffer(2,n,c.sampleRate);for(let h=0;h<2;h++){const a=ir.getChannelData(h);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*Math.pow(1-i/n,3)}const v=c.createConvolver(),w=c.createGain();v.buffer=ir;w.gain.value=.35;g.connect(v);v.connect(w);w.connect(dest)}
+    if(t.eco){const d=c.createDelay(),f=c.createGain();d.delayTime.value=.28;f.gain.value=.45;g.connect(d);d.connect(f);f.connect(d);d.connect(dest)}
+    if(t.rev){reverb(c,g,.8,dest)}
     for(const k of t.clips){const skip=Math.max(0,from-k.start);if(skip>=k.dur)continue;const s=c.createBufferSource();s.buffer=k.buf;s.connect(input);s.start(at+Math.max(0,k.start-from),k.from+skip,k.dur-skip);out.push(s)}}
   return out}
+function reverb(c,from,amount,out){const n=c.sampleRate*2,ir=c.createBuffer(2,n,c.sampleRate),k=Math.sqrt(21/n);
+  for(let h=0;h<2;h++){const a=ir.getChannelData(h);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*Math.pow(1-i/n,3)*k}
+  const v=c.createConvolver(),w=c.createGain();v.normalize=false;v.buffer=ir;w.gain.value=amount;from.connect(v);v.connect(w);w.connect(out)}
 function chain(c,f,out){
   const low=c.createBiquadFilter(),high=c.createBiquadFilter(),sh=c.createWaveShaper(),cp=c.createDynamicsCompressor(),mix=c.createGain();
   low.type='lowshelf';low.frequency.value=200;low.gain.value=f.low;high.type='highshelf';high.frequency.value=4000;high.gain.value=f.high;
   if(f.dist){const k=f.dist*30,a=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/511.5-1;a[i]=(1+k)*x/(1+k*Math.abs(x))}sh.curve=a}
   cp.threshold.value=-f.comp*40;cp.ratio.value=1+f.comp*7;
   low.connect(high);high.connect(sh);sh.connect(cp);cp.connect(mix);mix.connect(out);
-  if(f.eco){const d=c.createDelay(1),b=c.createGain(),w=c.createGain();d.delayTime.value=f.time;b.gain.value=.35;w.gain.value=f.eco;mix.connect(d);d.connect(b);b.connect(d);d.connect(w);w.connect(out)}
-  if(f.rev){const n=c.sampleRate*2,ir=c.createBuffer(2,n,c.sampleRate);for(let h=0;h<2;h++){const a=ir.getChannelData(h);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*Math.pow(1-i/n,3)}const v=c.createConvolver(),w=c.createGain();v.buffer=ir;w.gain.value=f.rev;mix.connect(v);v.connect(w);w.connect(out)}
+  if(f.eco){const d=c.createDelay(1),b=c.createGain(),w=c.createGain();d.delayTime.value=f.time;b.gain.value=.35;w.gain.value=f.eco*1.5;mix.connect(d);d.connect(b);b.connect(d);d.connect(w);w.connect(out)}
+  if(f.rev){reverb(c,mix,f.rev*1.5,out)}
   const pre=c.createGain();pre.gain.value=10**((f.gain||0)/20);pre.connect(low);return pre}
 let mix=null,stops=0;
 async function prepare(){const n=stops;if(mix||!tracks.some(t=>t.fx||t.rev||t.eco)||!end())return true;
@@ -219,6 +230,7 @@ async function openStudio(p){
     for(const c of o.clips||[{blob:o.blob,start:(o.off||0)/1000,from:0}]){try{const buf=await decode(c.blob),start=Math.max(0,c.start);const k={...c,buf,start,dur:c.dur||buf.duration};if(c.orig)k.orig={...c.orig,buf:await decode(c.orig.blob)};t.clips.push(k)}catch(e){say('Un audio no se pudo abrir.')}}
     tracks.push(t)}
   if(!tracks.length)addTrack();sel=0;await wait;show('studio');$('loading').hidden=true;draw();$('area').scrollLeft=0}
+let dl=null;function editProject(p){editing=p;$('ename').value=p.name;$('ephoto').value='';$('prev').style.backgroundImage=p.photo?`url(${p.photo})`:'';$('ded').showModal()}
 function listProjects(){
   $('plist').textContent='';const all=Object.values(projects).sort((a,b)=>b.updated-a.updated);
   if(!all.length)$('plist').textContent='Aún no tienes proyectos. Toca Recording para crear el primero.';
@@ -226,7 +238,7 @@ function listProjects(){
   for(const p of all){const card=el('div','card','',$('plist')),top=el('div','top','',card),pic=el('div','pic','',top);if(p.photo)pic.style.backgroundImage=`url(${p.photo})`;
     el('strong','',p.name,top);const row=el('div','bar','',card);
     el('button','','Studio',row).onclick=()=>openStudio(p);
-    el('button','','Edición',row).onclick=()=>{editing=p;$('ename').value=p.name;$('ephoto').value='';$('prev').style.backgroundImage=p.photo?`url(${p.photo})`:'';$('ded').showModal()};
+    el('button','','Edición',row).onclick=()=>editProject(p);el('button','','Descargar',row).onclick=()=>{dl=p;$('ddl').showModal()};
     const d=el('button','','Eliminar',row);d.onclick=()=>{if(!d.classList.contains('on')){d.className='on';d.textContent='¿Seguro?';return}
       delete projects[p.id];store(o=>o.delete('p:'+p.id));if(proj&&proj.id===p.id){proj=null;tracks=[]}listProjects()}}}
 let editing=null;
@@ -264,11 +276,13 @@ $('noise').onclick=()=>{if(mr)return;if(!clip)return need();stop();say('Quitando
     if(!tracks[i]||!tracks[i].clips.includes(target))return;remember();delete target.orig;Object.assign(target,{buf,blob:wav(y,sr),from:0,dur:buf.duration});done();say('Ruido reducido. Si suena raro, toca Deshacer.')
   }catch(e){say('No se pudo quitar el ruido: '+e.name+' '+e.message)}},50)};
 $('bsave').onclick=()=>{if(mr||pending)return say('Pausa la grabación primero.');if(!proj||!db)return say('No se pudo guardar. Exporta en MP3.');
-  projects[proj.id]=proj;save();const tx=db.transaction('s','readonly');tx.oncomplete=()=>say('Proyecto guardado en Mis proyectos.');tx.onabort=tx.onerror=()=>say('No se pudo guardar. Exporta en MP3.');tx.objectStore('s').get('p:'+proj.id)};
+  projects[proj.id]=proj;save();const tx=db.transaction('s','readonly');tx.oncomplete=()=>{say('Proyecto guardado. Ponle nombre y foto.');editProject(proj)};tx.onabort=tx.onerror=()=>say('No se pudo guardar. Exporta en MP3.');tx.objectStore('s').get('p:'+proj.id)};
 const P=[['gain','Ganancia (dB)',-12,12,1,0],['low','Graves',-12,12,1,0],['high','Agudos',-12,12,1,0],['comp','Compresor',0,1,.05,0],['dist','Distorsión',0,1,.05,0],['rev','Reverb',0,1,.05,0],['eco','Eco',0,1,.05,0],['time','Tiempo del eco',.05,.8,.05,.25]];
 for(const[k,n,a,b,st,v]of P){const l=document.createElement('label');l.textContent=n;const i=document.createElement('input');Object.assign(i,{type:'range',id:'f_'+k,min:a,max:b,step:st,value:v});l.append(i);$('sl').append(l)}
 let presets={};try{presets=JSON.parse(localStorage.getItem('coverly-fx'))||{}}catch(e){}
-const BASE={'Natural':[0,0,0,0,0,0,0,.25],'Voz brillante':[0,-2,6,.25,0,.08,0,.25],'Voz de fondo':[-7,-6,-3,.3,0,.35,.08,.28],'Voz con reverb':[0,-1,1,.2,0,.55,0,.25],'Voz de studio':[2,1,3,.45,0,.12,0,.25]};
+const OLD=[[0,-2,6,.25,0,.08,0,.25],[-7,-6,-3,.3,0,.35,.08,.28],[0,-1,1,.2,0,.55,0,.25],[2,1,3,.45,0,.12,0,.25]];
+['Voz brillante','Voz de fondo','Voz con reverb','Voz de studio'].forEach((n,j)=>{if(presets[n]&&P.every((p,i)=>presets[n][p[0]]===OLD[j][i]))delete presets[n]});
+const BASE={'Natural':[0,0,0,0,0,0,0,.25],'Voz brillante':[0,-4,9,.35,0,.2,0,.25],'Voz de fondo':[-7,-8,-4,.3,0,.6,.3,.3],'Voz con reverb':[0,-2,2,.2,0,.85,.1,.25],'Voz de studio':[3,2,5,.55,0,.3,0,.25]};
 for(const n in BASE)BASE[n]=Object.fromEntries(P.map((p,i)=>[p[0],BASE[n][i]]));presets={...BASE,...presets};
 const values=()=>P.forEach(p=>{const i=$('f_'+p[0]);if(!i.nextSibling)i.after(Object.assign(document.createElement('output'),{style:'width:36px;text-align:right'}));i.nextSibling.textContent=+i.value});
 $('sl').oninput=values;
@@ -395,5 +409,10 @@ function receive(text){const m=String(text).match(/#fx=([\w-]+)/);if(!m)return f
 const incoming=()=>{if(location.hash.startsWith('#fx=')){const h=location.hash;history.replaceState(null,'',location.pathname+location.search);receive(h)}};
 addEventListener('hashchange',incoming);setTimeout(incoming,100);
 $('lpaste').onclick=()=>{const t=prompt('Pega aquí el enlace del FX:');if(t&&!receive(t))alert('Ese enlace no contiene un FX de Coverly.')};
+const swap=d=>()=>{if(mr)return;const j=sel+d;if(j<0||j>=tracks.length){$('dmove').close();return say('Ese carril ya está en el borde.')}remember();[tracks[sel],tracks[j]]=[tracks[j],tracks[sel]];sel=j;$('dmove').close();done()};
+$('up').onclick=swap(-1);$('down').onclick=swap(1);
+$('tvol').oninput=e=>$('tvn').textContent=Math.round(e.target.value*100)+'%';
+$('tvol').onchange=e=>{const v=+e.target.value;edit(()=>{tracks[sel].vol=v})()};
+for(const[a,b]of[['dmp3','exp'],['dvid','vid']])$(a).onclick=async()=>{$('ddl').close();await openStudio(dl);view(false);$(b).click()};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
