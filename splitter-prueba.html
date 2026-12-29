@@ -2,13 +2,13 @@
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Prueba de Splitter</title>
 <style>body{margin:0 auto;max-width:520px;padding:16px;background:#000;color:#ffe3ef;font:16px/1.5 system-ui,sans-serif;color-scheme:dark}h1{color:#ff4f9a;font-size:24px}
-button{font:inherit;width:100%;padding:14px;border:0;border-radius:999px;background:#ff4f9a;color:#000}audio,input[type=file]{width:100%;margin:8px 0}progress{width:100%;accent-color:#ff4f9a}a{color:#ff4f9a}</style></head><body>
+button{font:inherit;width:100%;padding:14px;border:0;border-radius:999px;background:#ff4f9a;color:#000}audio,input[type=file]{width:100%;margin:8px 0}#ring{width:150px;height:150px;margin:16px auto;border-radius:50%;background:conic-gradient(#ff4f9a var(--p,0%),#3a1526 0);display:grid;place-items:center}#ring[hidden]{display:none}#ring span{width:120px;height:120px;border-radius:50%;background:#000;display:grid;place-items:center;font-size:30px}a{color:#ff4f9a}</style></head><body>
 <h1>Prueba de Splitter</h1>
 <p>Separa voz e instrumental en tu teléfono. La primera vez descarga entre 33 y 100 MB (usa wifi).</p>
 <input id="f" type="file" accept="audio/*">
 <label><input id="short" type="checkbox" checked> Probar solo 30 segundos</label>
 <p><button id="go">Separar</button></p>
-<progress id="bar" max="1" value="0"></progress><p id="msg"></p><div id="out"></div>
+<div id="ring" hidden><span id="pct">0%</span></div><p id="msg"></p><div id="out"></div>
 <p><small>Modelo: UVR-MDX-NET Inst HQ 3, de Anjok07 y aufr33 (Ultimate Vocal Remover, licencia MIT).</small></p>
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/ort.webgpu.min.js"></script>
 <script>
@@ -45,17 +45,18 @@ async function model(file){MODEL=BASE+file;let cache=null,res=null;try{cache=awa
   if(!res){say('Descargando el modelo…');res=await fetch(MODEL);if(!res.ok)throw new Error('No se pudo descargar el modelo ('+res.status+')');if(cache)try{await cache.put(MODEL,res.clone())}catch(e){}}
   return res.arrayBuffer()}
 let session;
-$('go').onclick=async()=>{const f=$('f').files[0];if(!f)return say('Elige una canción primero.');$('go').disabled=true;$('out').textContent='';$('bar').value=0;const t0=Date.now();
+const fill=p=>{$('ring').style.setProperty('--p',p*100+'%');$('pct').textContent=Math.round(p*100)+'%'};
+$('go').onclick=async()=>{const f=$('f').files[0];if(!f)return say('Elige una canción primero.');$('go').disabled=true;$('out').textContent='';fill(0);$('ring').hidden=false;try{navigator.wakeLock&&await navigator.wakeLock.request('screen')}catch(e){}const t0=Date.now();
   try{ort.env.wasm.numThreads=1;ort.env.wasm.wasmPaths='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/';
     say('Leyendo la canción…');const ac=new AudioContext({sampleRate:44100}),buf=await ac.decodeAudioData(await f.arrayBuffer());ac.close();
     const len=$('short').checked?Math.min(buf.length,44100*30):buf.length;
     const mix=[0,1].map(h=>buf.getChannelData(Math.min(h,buf.numberOfChannels-1)).slice(0,len));
     if(!session){let gpu=null;try{gpu=navigator.gpu&&await navigator.gpu.requestAdapter()}catch(e){}
       if(gpu)try{const bytes=await model('inst-hq-3.onnx');say('Preparando el procesador gráfico…');await wait();session=await ort.InferenceSession.create(bytes,{executionProviders:['webgpu']});mode='gráfico (rápido)'}catch(e){}
-      if(!session){const bytes=await model('inst-hq-3.fp16.onnx');say('Preparando el modelo…');await wait();session=await ort.InferenceSession.create(bytes,{executionProviders:['wasm']});mode='normal (lento)'}}
+      if(!session){const bytes=await model('inst-hq-3.onnx');say('Preparando el modelo…');await wait();session=await ort.InferenceSession.create(bytes,{executionProviders:['wasm']});mode='normal (lento)'}}
     const t1=Date.now();
     say('Separando… no salgas de esta página. Puede parecer congelada.');
-    const inst=await separate(mix,async d=>(await session.run({input:new ort.Tensor('float32',d,[1,4,F,T])})).output.data,p=>{$('bar').value=p;say('Modo '+mode+': '+Math.round(p*100)+'%. Faltan unos '+Math.round((Date.now()-t1)*(1-p)/p/1000)+' s.')});
+    const inst=await separate(mix,async d=>(await session.run({input:new ort.Tensor('float32',d,[1,4,F,T])})).output.data,p=>{fill(p);say('Modo '+mode+': '+Math.round(p*100)+'%. Faltan unos '+Math.round((Date.now()-t1)*(1-p)/p/1000)+' s.')});
     const voice=mix.map((c,h)=>c.map((v,i)=>v-inst[h][i]));
     for(const[name,data]of[['Voz',voice],['Instrumental',inst]]){const url=URL.createObjectURL(wav(data,44100));
       $('out').insertAdjacentHTML('beforeend',`<h3>${name}</h3><audio controls src="${url}"></audio><a download="${name}.wav" href="${url}">Descargar ${name}</a>`)}
