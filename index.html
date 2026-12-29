@@ -156,27 +156,27 @@ const fit=b=>{let m=0;for(let h=0;h<b.numberOfChannels;h++)for(const v of b.getC
 function schedule(c,from,at){
   const dest=c===ac?bus().g:c.destination,solo=tracks.some(t=>t.solo),out=[];
   for(const t of tracks){if(solo?!t.solo:t.mute)continue;
-    const g=c.createGain();g.gain.value=t.vol;g.connect(dest);const input=t.fx?chain(c,t.fx,g):g;
+    const g=c.createGain();g.gain.value=t.vol;g.connect(dest);const input=t.fx?chain(c,t.fx,g,dest):g;
     if(t.eco){const d=c.createDelay(),f=c.createGain();d.delayTime.value=.28;f.gain.value=.22;const e=c.createGain();e.gain.value=.4;g.connect(d);d.connect(f);f.connect(d);d.connect(e);e.connect(dest)}
     if(t.rev){reverb(c,g,.22,dest)}
     for(const k of t.clips){const skip=Math.max(0,from-k.start);if(skip>=k.dur)continue;const s=c.createBufferSource();s.buffer=k.buf;if(k.fi||k.fo){const e=c.createGain(),D=k.dur,fi=Math.min(k.fi||0,D),fo=Math.min(k.fo||0,D-fi),t0=at+Math.max(0,k.start-from),v=x=>Math.max(0,Math.min(1,fi?x/fi:1,fo?(D-x)/fo:1));
       e.gain.setValueAtTime(v(skip),t0);for(const x of[fi,D-fo,D])if(x>skip)e.gain.linearRampToValueAtTime(v(x),t0+x-skip);s.connect(e);e.connect(input)}else s.connect(input);s.start(at+Math.max(0,k.start-from),k.from+skip,k.dur-skip);out.push(s)}}
   return out}
-function reverb(c,from,amount,out){const n=c.sampleRate*1.3|0,ir=c.createBuffer(2,n,c.sampleRate),k=Math.sqrt(21/n);
-  for(let h=0;h<2;h++){const a=ir.getChannelData(h);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*Math.pow(1-i/n,3)*k}
-  const v=c.createConvolver(),w=c.createGain();v.normalize=false;v.buffer=ir;w.gain.value=amount;from.connect(v);v.connect(w);w.connect(out)}
-function chain(c,f,out){
+const ROOMS=new WeakMap();
+function reverb(c,from,amount,dest){let v=ROOMS.get(c);if(!v){const n=c.sampleRate*.9|0,ir=c.createBuffer(1,n,c.sampleRate),a=ir.getChannelData(0),k=Math.sqrt(21/n);
+    for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*Math.pow(1-i/n,3)*k;v=c.createConvolver();v.normalize=false;v.buffer=ir;v.connect(dest);ROOMS.set(c,v)}
+  const w=c.createGain();w.gain.value=amount;from.connect(w);w.connect(v)}
+function chain(c,f,out,dest){
   const low=c.createBiquadFilter(),high=c.createBiquadFilter(),sh=c.createWaveShaper(),cp=c.createDynamicsCompressor(),mix=c.createGain();
   low.type='lowshelf';low.frequency.value=200;low.gain.value=f.low;high.type='highshelf';high.frequency.value=4000;high.gain.value=f.high;
   if(f.dist){const k=f.dist*30,a=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/511.5-1;a[i]=(1+k)*x/(1+k*Math.abs(x))}sh.curve=a}
   cp.threshold.value=-f.comp*40;cp.ratio.value=1+f.comp*7;
-  low.connect(high);high.connect(sh);sh.connect(cp);cp.connect(mix);mix.gain.value=1/(1+f.comp*.9);mix.connect(out);
+  [low,high,f.dist&&sh,f.comp&&cp,mix].filter(Boolean).reduce((x,y)=>(x.connect(y),y));mix.gain.value=1/(1+f.comp*.9);mix.connect(out);
   if(f.eco){const d=c.createDelay(1),b=c.createGain(),w=c.createGain();d.delayTime.value=f.time;b.gain.value=.35;w.gain.value=f.eco*.7;mix.connect(d);d.connect(b);b.connect(d);d.connect(w);w.connect(out)}
-  if(f.rev){reverb(c,mix,f.rev*.55,out)}
+  if(f.rev){reverb(c,mix,f.rev*.55*out.gain.value,dest)}
   const pre=c.createGain();pre.gain.value=10**((f.gain||0)/20);pre.connect(low);return pre}
 let mix=null,stops=0;
-async function prepare(){const n=stops;if(mix||!tracks.some(t=>t.fx||t.rev||t.eco)||!end())return true;
-  say('Preparando efectos…');const rate=ac.sampleRate,o=new OfflineAudioContext(2,Math.ceil((end()+2)*rate),rate);schedule(o,0,0);const b=await o.startRendering();if(n!==stops)return false;mix=b;say('Listo.');return true}
+async function prepare(){return true}
 function playMix(from,at){if(!mix)return schedule(ac,from,at);if(from>=mix.duration)return[];const s=ac.createBufferSource();s.buffer=mix;s.connect(bus().g);s.start(at,from);return[s]}
 function run(){const from=cur,t0=ac.currentTime;sources=playMix(from,t0);
   const step=()=>{move(from+ac.currentTime-t0);const a=$('area'),x=cur*PX;if(x>a.scrollLeft+a.clientWidth-120||x<a.scrollLeft)a.scrollLeft=x-40;if(!mr&&cur>end()+.5)return stop();raf=requestAnimationFrame(step)};raf=requestAnimationFrame(step);
