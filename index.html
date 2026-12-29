@@ -89,7 +89,7 @@ header{flex-wrap:wrap}
 <dialog id="dmove"><h3>Mover carril</h3><div class="bar"><button id="up">⬆ Subir carril</button><button id="down">⬇ Bajar carril</button></div><div class="bar"><button class="x">Cerrar</button></div></dialog>
 <dialog id="dvol"><h3>Volumen del carril: <span id="tvn"></span></h3><input id="tvol" type="range" min="0" max="3" step=".05" style="width:100%;accent-color:#ff4f9a"><div class="bar"><button class="x">Listo</button></div></dialog>
 <dialog id="dfade"><h3>Fade del fragmento</h3><label>Entrada <input id="fi" type="range" min="0" max="8" step=".1"><output id="fiv"></output></label><label>Salida <input id="fo" type="range" min="0" max="8" step=".1"><output id="fov"></output></label><div class="bar"><button id="fok">Aplicar</button><button class="x">Cerrar</button></div></dialog>
-<dialog id="dmem"><h3>Integrante</h3><input id="mname" class="txt" placeholder="Nombre"><label>Color <input id="mcolor" type="color"></label><label>Foto <input id="mphoto" type="file" accept="image/*"></label><label><input id="mshow" type="checkbox"> Aparece en el video</label><div class="bar"><button id="msave">Guardar</button><button class="x">Cerrar</button></div></dialog>
+<dialog id="dmem"><h3>Nombre, color y foto</h3><input id="mname" class="txt" placeholder="Nombre"><label>Color <input id="mcolor" type="color"></label><label>Foto <input id="mphoto" type="file" accept="image/*"></label><div class="bar"><button id="msave">Guardar</button><button class="x">Cerrar</button></div></dialog>
 <dialog id="ddl"><h3>Descargar</h3><div class="bar"><button id="dmp3">MP3</button><button id="dvid">Video</button></div><div class="bar"><button class="x">Cerrar</button></div></dialog>
 <dialog id="ded"><h3>Editar proyecto</h3><input id="ename" class="txt" placeholder="Nombre del proyecto"><div id="prev" class="pic" style="width:120px;height:120px;margin:10px auto"></div><label>Foto <input id="ephoto" type="file" accept="image/*"></label><div class="bar"><button id="esave">Guardar</button><button class="x">Cerrar</button></div></dialog>
 <dialog id="dlib"><div class="lh"><button id="lfav">☆</button><b>Mis preajustes</b><button class="x">✕</button></div>
@@ -122,8 +122,8 @@ function draw(){
   tracks.forEach((t,i)=>{
     const lane=document.createElement('div');lane.className='lane'+(i===sel?' sel':'');lane.style.setProperty('--c',t.color);
     const n=document.createElement('div');n.className='name';n.textContent=t.name+(t.mute?' (silencio)':'');if(t.fx){const b=document.createElement('div');b.className='tag';b.textContent='('+(t.fxName||'FX')+')';n.append(b)}n.onclick=()=>{sel=i;clip=null;draw()};const acts=document.createElement('div');acts.className='acts';
-    for(const[ico,label,dlg]of[['↕','Subir o bajar carril','#dmove'],['🎚️','Volumen del carril','#dvol'],['👤','Integrante del video','#dmem']]){const b=document.createElement('button');b.textContent=ico;b.setAttribute('aria-label',label);
-      b.onclick=e=>{e.stopPropagation();if(mr)return;stop();sel=i;clip=null;draw();if(dlg==='#dvol'){$('tvol').value=t.vol;$('tvn').textContent=Math.round(t.vol*100)+'%'}if(dlg==='#dmem'){$('mname').value=t.name;$('mcolor').value=t.color;$('mshow').checked=t.member!==false&&t.name!=='Instrumental';$('mphoto').value='';memPhoto=t.photo||''}document.querySelector(dlg).showModal()};acts.append(b)}
+    for(const[ico,label,dlg]of[['↕','Subir o bajar carril','#dmove'],['🎚️','Volumen del carril','#dvol'],['👤','Nombre, color y foto','#dmem']]){const b=document.createElement('button');b.textContent=ico;b.setAttribute('aria-label',label);
+      b.onclick=e=>{e.stopPropagation();if(mr)return;stop();sel=i;clip=null;draw();if(dlg==='#dvol'){$('tvol').value=t.vol;$('tvn').textContent=Math.round(t.vol*100)+'%'}if(dlg==='#dmem'){$('mname').value=t.name;$('mcolor').value=t.color;$('mphoto').value='';memPhoto=t.photo||''}document.querySelector(dlg).showModal()};acts.append(b)}
     n.append(acts);
     const box=document.createElement('div');box.className='clips';box.onclick=e=>{if(e.target===box){sel=i;clip=null;draw()}};
     t.clips.forEach(c=>{
@@ -232,7 +232,7 @@ $('exp').onclick=async()=>{if(mr)return;stop();if(!end())return say('No hay nada
     const pcm=h=>Int16Array.from(b.getChannelData(h),x=>Math.max(-1,Math.min(1,x))*32767),L=pcm(0),R=pcm(1);
     for(let i=0;i<L.length;i+=1152)parts.push(new Uint8Array(enc.encodeBuffer(L.subarray(i,i+1152),R.subarray(i,i+1152))));
     parts.push(new Uint8Array(enc.flush()));
-    const l=document.createElement('a');l.href=URL.createObjectURL(new Blob(parts,{type:'audio/mpeg'}));l.download='mi-cover.mp3';document.body.append(l);l.click();l.remove();say('MP3 exportado.')
+    const l=document.createElement('a');l.href=URL.createObjectURL(new Blob(parts,{type:'audio/mpeg'}));l.download=fname('mp3');document.body.append(l);l.click();l.remove();say('MP3 exportado.')
   }catch(e){say('No se exportó. Inténtalo otra vez.')}};
 
 function show(v){for(const id of['home','studio','projects'])$(id).hidden=id!==v;document.querySelectorAll('[data-go]').forEach(b=>b.className=b.dataset.go===v?'on':'')}
@@ -373,54 +373,51 @@ let memPhoto='';
 $('mphoto').onchange=()=>{const f=$('mphoto').files[0];if(!f)return;const url=URL.createObjectURL(f),img=new Image();
   img.onload=()=>{const c=document.createElement('canvas'),k=Math.min(img.width,img.height);c.width=c.height=320;c.getContext('2d').drawImage(img,(img.width-k)/2,(img.height-k)/2,k,k,0,0,320,320);memPhoto=c.toDataURL('image/jpeg',.8);URL.revokeObjectURL(url)};
   img.onerror=()=>alert('No se pudo abrir esa imagen.');img.src=url};
-$('msave').onclick=()=>{$('dmem').close();edit(()=>{const t=tracks[sel];t.name=$('mname').value.trim()||t.name;t.color=$('mcolor').value;t.photo=memPhoto;t.member=$('mshow').checked})();say('Integrante guardado. Toca Video para verlo.')};
-// Niveles: 5 por segundo, por integrante (los carriles con el mismo nombre se unen)
-async function groupPainter(g,songLen,total){
-  const solo=tracks.some(t=>t.solo),members=new Map(),frames=Math.ceil(songLen*5);
-  for(const t of tracks){if(t.member!==true||(solo?!t.solo:t.mute))continue;
-    let m=members.get(t.name);if(!m){m={name:t.name,color:t.color,photo:t.photo,level:new Float32Array(frames),count:0};members.set(t.name,m)}
-    m.photo=m.photo||t.photo;
-    for(const c of t.clips){const d=c.buf.getChannelData(0),r=c.buf.sampleRate;
-      for(let i=Math.floor(c.start*5);i<frames&&i/5<c.start+c.dur;i++){const a=Math.max(0,i/5-c.start),b=Math.min(c.dur,(i+1)/5-c.start);let q=0,n=0;
-        for(let j=(c.from+a)*r|0;j<(c.from+b)*r&&j<d.length;j+=8){q+=d[j]*d[j];n++}if(n)m.level[i]=Math.max(m.level[i],Math.sqrt(q/n)*t.vol)}}}
-  const list=[...members.values()];
-  for(const m of list){const peak=m.level.reduce((a,b)=>Math.max(a,b),0),th=Math.max(.015,peak*.12);m.on=Array.from(m.level,v=>v>th);m.count=m.on.filter(Boolean).length;
-    if(m.photo){m.img=new Image();m.img.src=m.photo;await m.img.decode().catch(()=>{})}}
-  const all=list.reduce((a,m)=>a+m.count,0)||1,cols=list.length<=2?1:list.length<=6?2:3,rows=Math.ceil(list.length/cols)||1,cw=680/cols,ch=1060/rows,R=Math.min(cw*.4,ch*.36);
-  const text=(t,x,y,size,color,max)=>{g.fillStyle=color;g.font='bold '+size+'px system-ui,sans-serif';g.textAlign='center';g.fillText(t,x,y,max)};
-  return i=>{g.globalAlpha=1;g.fillStyle='#000';g.fillRect(0,0,720,1280);text(proj.name,360,80,44,'#ff4f9a',660);
-    if(i>=frames){text('Reparto de líneas',360,170,36,'#fff',660);const step=Math.min(110,1000/(list.length||1));
-      [...list].sort((a,b)=>b.count-a.count).forEach((m,k)=>{const y=240+k*step,p=m.count/all;g.fillStyle=m.color;g.fillRect(40,y+12,Math.max(4,640*p*Math.min(1,(i-frames+1)/8)),step*.3);
-        text(m.name+'  '+Math.round(p*100)+'%',360,y,Math.min(32,step*.4),'#fff',660)});return}
-    list.forEach((m,k)=>{const x=20+cw*(k%cols)+cw/2,y=130+ch*Math.floor(k/cols)+ch*.44,on=m.on[i],r=on?R*1.08:R;
-      g.save();g.globalAlpha=on?1:.35;if(on){g.shadowColor=m.color;g.shadowBlur=50}g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=m.color;g.fill();g.shadowBlur=0;
-      if(m.img&&m.img.width){g.beginPath();g.arc(x,y,r-10,0,7);g.clip();g.drawImage(m.img,x-r,y-r,r*2,r*2)}else text(m.name.slice(0,1).toUpperCase(),x,y+r*.3,r*.85,'#000');g.restore();
-      g.globalAlpha=on?1:.45;text(m.name,x,y+R*1.08+38,Math.min(34,cw*.13),on?m.color:'#fff',cw-12)});
-    g.globalAlpha=1;g.fillStyle='#ff4f9a';g.fillRect(0,1268,720*(i+1)/total,12)}}
+$('msave').onclick=()=>{$('dmem').close();edit(()=>{const t=tracks[sel];t.name=$('mname').value.trim()||t.name;t.color=$('mcolor').value;t.photo=memPhoto})();say('Carril actualizado.')};
+const fname=ext=>((proj&&proj.name||'mi-cover').replace(/[\\/:*?"<>|]/g,'').trim()||'mi-cover')+'.'+ext;
+// El video muestra los carriles como en el estudio
+async function lanePainter(g,len){
+  const solo=tracks.some(t=>t.solo),list=tracks.filter(t=>(solo?t.solo:!t.mute)&&t.clips.length),NW=170,SPAN=6,px=(720-NW)/SPAN,h=Math.min(150,1060/(list.length||1));
+  const peaks=new Map(),photos=new Map();
+  for(const t of list){if(t.photo){const im=new Image();im.src=t.photo;await im.decode().catch(()=>{});if(im.width)photos.set(t,im)}
+    for(const c of t.clips){const d=c.buf.getChannelData(0),r=c.buf.sampleRate,p=new Float32Array(Math.ceil(c.dur*20));
+      for(let i=0;i<p.length;i++){const from=(c.from+i/20)*r|0;for(let j=from;j<from+r/20&&j<d.length;j+=32)p[i]=Math.max(p[i],Math.abs(d[j]))}peaks.set(c,p)}}
+  const clock=x=>(x/60|0)+':'+String((x|0)%60).padStart(2,'0');
+  const text=(t,x,y,size,color,max,align='left')=>{g.fillStyle=color;g.font='bold '+size+'px system-ui,sans-serif';g.textAlign=align;g.fillText(t,x,y,max)};
+  return time=>{const page=Math.floor(time/SPAN)*SPAN,X=s=>NW+(s-page)*px;
+    g.fillStyle='#000';g.fillRect(0,0,720,1280);text(proj.name,30,70,40,'#ff4f9a',480);text(clock(time),690,70,36,'#ffe3ef',160,'right');
+    g.fillStyle='#12070c';g.fillRect(0,110,720,50);
+    for(let q=0;q<SPAN;q++){g.fillStyle='#ffe3ef55';g.fillRect(X(page+q),110,2,50);text(clock(page+q),X(page+q)+6,142,20,'#ffe3ef')}
+    list.forEach((t,k)=>{const y=160+k*h;g.save();g.beginPath();g.rect(NW,y,720-NW,h);g.clip();
+      for(const c of t.clips){const x=X(c.start),w=c.dur*px;if(x>720||x+w<NW)continue;const p=peaks.get(c),mid=y+h/2;
+        g.fillStyle=t.color;g.fillRect(x,y+6,w,h-12);g.fillStyle='#000';
+        for(let i=0;i<p.length;i++){const bx=x+i/20*px;if(bx<NW-4||bx>720)continue;const a=Math.min(1,p[i]*t.vol)*(h/2-12);g.fillRect(bx,mid-a,3,a*2+1)}}
+      g.restore();
+      g.fillStyle='#12070c';g.fillRect(0,y,NW,h);g.fillStyle=t.color;g.fillRect(0,y,10,h);g.fillStyle='#2a101c';g.fillRect(0,y+h-2,720,2);
+      const im=photos.get(t),d=Math.min(70,h-16);let tx=22;if(im){g.drawImage(im,18,y+(h-d)/2,d,d);tx=24+d}
+      text(t.name,tx,y+h/2+8,Math.min(24,h*.3),'#ffe3ef',NW-tx-6)});
+    const cx=X(time),bottom=160+list.length*h;g.fillStyle='#fff';g.fillRect(cx-2,110,4,bottom-110);g.beginPath();g.arc(cx,122,14,0,7);g.fill();
+    g.fillStyle='#ff4f9a';g.fillRect(0,1268,720*Math.min(1,time/len),12)}}
 $('vid').onclick=async()=>{if(mr||pending)return;stop();if(!end())return say('No hay nada que exportar.');
   if(!window.VideoEncoder||!window.AudioEncoder||!window.Mp4Muxer)return say('Para crear el video usa Chrome actualizado y con internet.');
   pending=true;say('Creando video… no salgas de la app.');
   const cover=document.createElement('div');cover.style.cssText='position:fixed;inset:0;z-index:20;background:#000d;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:20px';cover.textContent='Creando video…';document.body.append(cover);
-  try{const group=tracks.some(t=>t.member===true),H=group?1280:720,rate=48000,len=end()+(group?5:1),o=new OfflineAudioContext(2,Math.ceil(len*rate),rate);schedule(o,0,0);const buf=fit(await o.startRendering());
+  try{H=1280,rate=48000,len=end()+1,o=new OfflineAudioContext(2,Math.ceil(len*rate),rate);schedule(o,0,0);const buf=fit(await o.startRendering());
     let codec='mp4a.40.2';const acfg=()=>({codec,sampleRate:rate,numberOfChannels:2,bitrate:128000});
     if(!(await AudioEncoder.isConfigSupported(acfg())).supported)codec='opus';
     const mux=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),fastStart:'in-memory',video:{codec:'avc',width:720,height:H},audio:{codec:codec==='opus'?'opus':'aac',sampleRate:rate,numberOfChannels:2}});
     let fail=null;
-    const ve=new VideoEncoder({output:(c,m)=>mux.addVideoChunk(c,m),error:e=>fail=e});ve.configure({codec:'avc1.42001f',width:720,height:H,bitrate:group?1500000:600000,framerate:5});
+    const ve=new VideoEncoder({output:(c,m)=>mux.addVideoChunk(c,m),error:e=>fail=e});ve.configure({codec:'avc1.42001f',width:720,height:H,bitrate:1500000,framerate:10});
     const ae=new AudioEncoder({output:(c,m)=>mux.addAudioChunk(c,m),error:e=>fail=e});ae.configure(acfg());
     const L=buf.getChannelData(0),R=buf.getChannelData(1);
     for(let i=0;i<buf.length;i+=4800){const n=Math.min(4800,buf.length-i),data=new Float32Array(n*2);data.set(L.subarray(i,i+n));data.set(R.subarray(i,i+n),n);
       const d=new AudioData({format:'f32-planar',sampleRate:rate,numberOfFrames:n,numberOfChannels:2,timestamp:Math.round(i/rate*1e6),data});ae.encode(d);d.close()}
-    const img=new Image();img.src=(proj&&proj.photo)||'icon-512.png';await img.decode().catch(()=>{});
-    const cv=document.createElement('canvas');cv.width=720;cv.height=H;const g=cv.getContext('2d'),total=Math.ceil(len*5);
-    const paint=group?await groupPainter(g,len-5,total):i=>{g.fillStyle='#000';g.fillRect(0,0,720,720);
-      if(img.width){const k=Math.min(720/img.width,720/img.height);g.drawImage(img,(720-img.width*k)/2,(720-img.height*k)/2,img.width*k,img.height*k)}
-      g.fillStyle='#fff';g.fillRect(0,708,720*(i+1)/total,12)};
-    for(let i=0;i<total;i++){if(fail)throw fail;paint(i);
-      const f=new VideoFrame(cv,{timestamp:i*200000,duration:200000});ve.encode(f,{keyFrame:i%10===0});f.close();
+    const cv=document.createElement('canvas');cv.width=720;cv.height=H;const g=cv.getContext('2d'),total=Math.ceil(len*10),paint=await lanePainter(g,len);
+    for(let i=0;i<total;i++){if(fail)throw fail;paint(i/10);
+      const f=new VideoFrame(cv,{timestamp:i*100000,duration:100000});ve.encode(f,{keyFrame:i%20===0});f.close();
       if(i%10===0||ve.encodeQueueSize>8){cover.textContent='Creando video… '+Math.round(i/total*100)+'%';await new Promise(r=>setTimeout(r,20))}}
     await ve.flush();await ae.flush();if(fail)throw fail;mux.finalize();ve.close();ae.close();
-    const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([mux.target.buffer],{type:'video/mp4'}));l.download='mi-cover.mp4';document.body.append(l);l.click();l.remove();say('Video descargado.')
+    const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([mux.target.buffer],{type:'video/mp4'}));l.download=fname('mp4');document.body.append(l);l.click();l.remove();say('Video descargado.')
   }catch(e){say('No se pudo crear el video: '+e.message)}cover.remove();pending=false};
 $('mag').onclick=e=>{magnet=!magnet;e.target.className=magnet?'on':'';say(magnet?'Imán activado: se pega al pulso, cursor y otros fragmentos.':'Movimiento libre.')};
 const view=l=>{$('studio').classList.toggle('lyr',l);$('lyr').hidden=!l;$('blyr').className=l?'on':'';$('ttr').className=l?'':'on';if(!l){$('lyr').blur();draw()}};
