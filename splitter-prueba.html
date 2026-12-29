@@ -4,16 +4,17 @@
 <style>body{margin:0 auto;max-width:520px;padding:16px;background:#000;color:#ffe3ef;font:16px/1.5 system-ui,sans-serif;color-scheme:dark}h1{color:#ff4f9a;font-size:24px}
 button{font:inherit;width:100%;padding:14px;border:0;border-radius:999px;background:#ff4f9a;color:#000}audio,input[type=file]{width:100%;margin:8px 0}progress{width:100%;accent-color:#ff4f9a}a{color:#ff4f9a}</style></head><body>
 <h1>Prueba de Splitter</h1>
-<p>Separa voz e instrumental en tu teléfono. La primera vez descarga unos 33 MB (usa wifi).</p>
+<p>Separa voz e instrumental en tu teléfono. La primera vez descarga entre 33 y 100 MB (usa wifi).</p>
 <input id="f" type="file" accept="audio/*">
 <label><input id="short" type="checkbox" checked> Probar solo 30 segundos</label>
 <p><button id="go">Separar</button></p>
 <progress id="bar" max="1" value="0"></progress><p id="msg"></p><div id="out"></div>
 <p><small>Modelo: UVR-MDX-NET Inst HQ 3, de Anjok07 y aufr33 (Ultimate Vocal Remover, licencia MIT).</small></p>
-<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/ort.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/ort.webgpu.min.js"></script>
 <script>
 const $=id=>document.getElementById(id),say=t=>$('msg').textContent=t,wait=()=>new Promise(r=>setTimeout(r,30));
-const MODEL='https://huggingface.co/uddompang/kamvox-voice-separator/resolve/main/inst-hq-3.fp16.onnx';
+let MODEL,mode='';
+const BASE='https://huggingface.co/uddompang/kamvox-voice-separator/resolve/main/';
 const N=6144,HOP=1024,F=3072,T=256,M=2048,CHUNK=HOP*(T-1),PAD=N/2,GEN=CHUNK-N,COMP=1.022;
 const WIN=Float32Array.from({length:N},(_,i)=>.5-.5*Math.cos(2*Math.PI*i/N));
 const CO=Float32Array.from({length:N},(_,i)=>Math.cos(2*Math.PI*i/N)),SI=Float32Array.from({length:N},(_,i)=>Math.sin(2*Math.PI*i/N));
@@ -40,7 +41,7 @@ async function separate(mix,run,progress){const len=mix[0].length,inst=[new Floa
 function wav(chs,rate){const n=chs[0].length,v=new DataView(new ArrayBuffer(44+n*4)),w=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
   w(0,'RIFF');v.setUint32(4,36+n*4,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,2,true);v.setUint32(24,rate,true);v.setUint32(28,rate*4,true);v.setUint16(32,4,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*4,true);
   for(let h=0;h<2;h++)for(let i=0;i<n;i++)v.setInt16(44+i*4+h*2,Math.max(-1,Math.min(1,chs[h][i]))*32767,true);return new Blob([v],{type:'audio/wav'})}
-async function model(){let cache=null,res=null;try{cache=await caches.open('splitter-model');res=await cache.match(MODEL)}catch(e){}
+async function model(file){MODEL=BASE+file;let cache=null,res=null;try{cache=await caches.open('splitter-model');res=await cache.match(MODEL)}catch(e){}
   if(!res){say('Descargando el modelo…');res=await fetch(MODEL);if(!res.ok)throw new Error('No se pudo descargar el modelo ('+res.status+')');if(cache)try{await cache.put(MODEL,res.clone())}catch(e){}}
   return res.arrayBuffer()}
 let session;
@@ -49,12 +50,15 @@ $('go').onclick=async()=>{const f=$('f').files[0];if(!f)return say('Elige una ca
     say('Leyendo la canción…');const ac=new AudioContext({sampleRate:44100}),buf=await ac.decodeAudioData(await f.arrayBuffer());ac.close();
     const len=$('short').checked?Math.min(buf.length,44100*30):buf.length;
     const mix=[0,1].map(h=>buf.getChannelData(Math.min(h,buf.numberOfChannels-1)).slice(0,len));
-    if(!session){const bytes=await model();say('Preparando el modelo…');await wait();session=await ort.InferenceSession.create(bytes,{executionProviders:['wasm']})}
+    if(!session){let gpu=null;try{gpu=navigator.gpu&&await navigator.gpu.requestAdapter()}catch(e){}
+      if(gpu)try{const bytes=await model('inst-hq-3.onnx');say('Preparando el procesador gráfico…');await wait();session=await ort.InferenceSession.create(bytes,{executionProviders:['webgpu']});mode='gráfico (rápido)'}catch(e){}
+      if(!session){const bytes=await model('inst-hq-3.fp16.onnx');say('Preparando el modelo…');await wait();session=await ort.InferenceSession.create(bytes,{executionProviders:['wasm']});mode='normal (lento)'}}
+    const t1=Date.now();
     say('Separando… no salgas de esta página. Puede parecer congelada.');
-    const inst=await separate(mix,async d=>(await session.run({input:new ort.Tensor('float32',d,[1,4,F,T])})).output.data,p=>{$('bar').value=p;say('Separando… '+Math.round(p*100)+'% ('+Math.round((Date.now()-t0)/1000)+' s)')});
+    const inst=await separate(mix,async d=>(await session.run({input:new ort.Tensor('float32',d,[1,4,F,T])})).output.data,p=>{$('bar').value=p;say('Modo '+mode+': '+Math.round(p*100)+'%. Faltan unos '+Math.round((Date.now()-t1)*(1-p)/p/1000)+' s.')});
     const voice=mix.map((c,h)=>c.map((v,i)=>v-inst[h][i]));
     for(const[name,data]of[['Voz',voice],['Instrumental',inst]]){const url=URL.createObjectURL(wav(data,44100));
       $('out').insertAdjacentHTML('beforeend',`<h3>${name}</h3><audio controls src="${url}"></audio><a download="${name}.wav" href="${url}">Descargar ${name}</a>`)}
-    say('Listo en '+Math.round((Date.now()-t0)/1000)+' segundos.')
+    say('Listo en '+Math.round((Date.now()-t0)/1000)+' segundos, modo '+mode+'.')
   }catch(e){say('Error: '+(e.message||e))}$('go').disabled=false};
 </script></body></html>
