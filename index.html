@@ -65,6 +65,7 @@ header{flex-wrap:wrap}
 .fxr+.fxs,.fx .fxs{width:100%;margin-top:4px;padding:5px 2px;font-size:12px}#dlib .bar button{padding-inline:2px;font-size:13px}
 .lane{height:68px}.lane canvas{height:59px}.lane .name{padding:2px 4px;white-space:nowrap;line-height:1.25}.name .tag{overflow:hidden;text-overflow:ellipsis;margin:0}#studio>.bar{padding-block:3px}.bar>*{min-width:0}.bar button{padding-inline:2px;font-size:13px}.acts{display:flex;gap:4px;margin-top:2px}.acts button{padding:2px 0;line-height:1.2;flex:1;font-size:13px}
 .lane.sel{background:#ff4f9a33;box-shadow:inset 0 0 0 2px #ff4f9a}.lane.sel .name{background:#ff4f9a;color:#000}.lane.sel .tag{color:#000}.lane.sel .acts button{background:#000}
+.trim{position:absolute;top:4px;height:59px;width:22px;z-index:6;border-radius:6px;background:#fff;color:#000;font:700 24px/59px system-ui;text-align:center;touch-action:none;cursor:ew-resize}
 </style></head><body>
 <section id="home" class="view"><div class="hero"><div class="logo"></div><h2>Coverly</h2><p>Graba tus covers, mezcla tus voces y dales tu estilo. Sin cuentas.</p><button id="start">Start recording</button></div></section>
 <section id="projects" class="view" hidden><h2>Mis proyectos</h2><div id="plist"></div></section>
@@ -80,12 +81,13 @@ header{flex-wrap:wrap}
 <p id="msg">Arrastra la regla para mover el cursor.</p>
 <div class="bar"><button id="cut">Cortar</button><button id="copy">Copiar</button><button id="paste">Pegar</button><button id="del">Borrar</button><button id="undo">Deshacer</button><button id="redo">Rehacer</button></div>
 <div class="bar"><button data-k="mute">Silenciar</button><button data-k="solo">Solo</button><button data-k="rev">Reverb</button><button data-k="eco">Eco</button><button id="kill">Quitar carril</button></div>
-<div class="bar"><input id="vol" type="range" min="0" max="3" step=".05" style="grid-column:span 2" aria-label="Volumen del carril"><button id="bfx">FX</button><button id="bap">Autopitch</button><button id="noise">Quitar ruido</button><button id="nofx">Quitar efectos</button></div>
+<div class="bar"><input id="vol" type="range" min="0" max="3" step=".05" style="grid-column:span 2" aria-label="Volumen del carril"><button id="bfade">Fade</button><button id="bfx">FX</button><button id="bap">Autopitch</button><button id="noise">Quitar ruido</button><button id="nofx">Quitar efectos</button></div>
 <div class="bar"><button id="new">+ Carril</button><button id="home">Inicio</button><button id="rec" aria-label="Grabar"></button><button id="play">Escuchar</button><button id="stop">Pausa</button></div>
 </main>
 <nav class="bar"><button data-go="home">Inicio</button><button data-go="studio">Recording</button><button data-go="projects">Proyectos</button></nav>
 <dialog id="dmove"><h3>Mover carril</h3><div class="bar"><button id="up">⬆ Subir carril</button><button id="down">⬇ Bajar carril</button></div><div class="bar"><button class="x">Cerrar</button></div></dialog>
 <dialog id="dvol"><h3>Volumen del carril: <span id="tvn"></span></h3><input id="tvol" type="range" min="0" max="3" step=".05" style="width:100%;accent-color:#ff4f9a"><div class="bar"><button class="x">Listo</button></div></dialog>
+<dialog id="dfade"><h3>Fade del fragmento</h3><label>Entrada <input id="fi" type="range" min="0" max="8" step=".1"><output id="fiv"></output></label><label>Salida <input id="fo" type="range" min="0" max="8" step=".1"><output id="fov"></output></label><div class="bar"><button id="fok">Aplicar</button><button class="x">Cerrar</button></div></dialog>
 <dialog id="ddl"><h3>Descargar</h3><div class="bar"><button id="dmp3">MP3</button><button id="dvid">Video</button></div><div class="bar"><button class="x">Cerrar</button></div></dialog>
 <dialog id="ded"><h3>Editar proyecto</h3><input id="ename" class="txt" placeholder="Nombre del proyecto"><div id="prev" class="pic" style="width:120px;height:120px;margin:10px auto"></div><label>Foto <input id="ephoto" type="file" accept="image/*"></label><div class="bar"><button id="esave">Guardar</button><button class="x">Cerrar</button></div></dialog>
 <dialog id="dlib"><div class="lh"><button id="lfav">☆</button><b>Mis preajustes</b><button class="x">✕</button></div>
@@ -129,7 +131,16 @@ function draw(){
       cv.onpointerdown=e=>{if(mr)return;stop();sel=i;clip=c;const x=e.clientX,y=e.clientY,s=c.start,before=snap();let moved=false;cv.setPointerCapture(e.pointerId);
         cv.onpointermove=ev=>{if(Math.abs(ev.clientX-x)>5||Math.abs(ev.clientY-y)>20)moved=true;if(moved){c.start=stick(c,Math.max(0,s+(ev.clientX-x)/PX));cv.style.left=c.start*PX+'px';cv.style.zIndex=9;cv.style.transform=`translateY(${ev.clientY-y}px)`}};
         cv.onpointerup=cv.onpointercancel=ev=>{cv.onpointermove=cv.onpointerup=cv.onpointercancel=null;if(moved){log(before);const to=Math.max(0,Math.min(tracks.length-1,i+Math.round((ev.clientY-y)/69)));if(to!==i&&ev.type==='pointerup'){t.clips.splice(t.clips.indexOf(c),1);tracks[to].clips.push(c);sel=to}}done()}};
-      box.append(cv)});
+      g.strokeStyle='#fff';g.lineWidth=3;const H=cv.height,W=cv.width;if(c.fi){g.beginPath();g.moveTo(0,H);g.lineTo(Math.min(1,c.fi/c.dur)*W,2);g.stroke()}if(c.fo){g.beginPath();g.moveTo(W,H);g.lineTo(W-Math.min(1,c.fo/c.dur)*W,2);g.stroke()}box.append(cv);
+      if(c===clip)for(const side of[0,1]){const h=document.createElement('div');h.className='trim';h.textContent=side?'›':'‹';h.style.left=(c.start+side*c.dur)*PX-(side?4:18)+'px';
+        h.onpointerdown=e=>{if(mr)return;e.stopPropagation();e.preventDefault();stop();const x=e.clientX,before=snap(),o={start:c.start,from:c.from,dur:c.dur},end0=o.start+o.dur,others=t.clips.filter(k=>k!==c);
+          const min=Math.max(0,o.start-o.from,...others.map(k=>k.start+k.dur).filter(v=>v<=o.start+.01)),max=Math.min(o.start+c.buf.duration-o.from,...others.map(k=>k.start).filter(v=>v>=end0-.01));let moved=false;h.setPointerCapture(e.pointerId);
+          h.onpointermove=ev=>{const d=(ev.clientX-x)/PX;moved=true;
+            if(side)c.dur=Math.max(o.start+.1,Math.min(max,end0+d))-o.start;
+            else{const st=Math.min(end0-.1,Math.max(min,o.start+d));c.start=st;c.from=Math.max(0,o.from+st-o.start);c.dur=end0-st}
+            cv.style.left=c.start*PX+'px';cv.style.width=c.dur*PX+'px';h.style.left=(c.start+side*c.dur)*PX-(side?4:18)+'px'};
+          h.onpointerup=h.onpointercancel=()=>{h.onpointermove=h.onpointerup=h.onpointercancel=null;if(moved)log(before);done()}};
+        box.append(h)}});
     lane.append(n,box);$('lanes').append(lane)});
   const t=tracks[sel];document.querySelectorAll('[data-k]').forEach(b=>b.className=t&&t[b.dataset.k]?'on':'');$('vol').value=t?t.vol:1;move(cur);
 }
@@ -146,11 +157,12 @@ function schedule(c,from,at){
   const dest=c===ac?bus().g:c.destination,solo=tracks.some(t=>t.solo),out=[];
   for(const t of tracks){if(solo?!t.solo:t.mute)continue;
     const g=c.createGain();g.gain.value=t.vol;g.connect(dest);const input=t.fx?chain(c,t.fx,g):g;
-    if(t.eco){const d=c.createDelay(),f=c.createGain();d.delayTime.value=.28;f.gain.value=.45;g.connect(d);d.connect(f);f.connect(d);d.connect(dest)}
-    if(t.rev){reverb(c,g,.8,dest)}
-    for(const k of t.clips){const skip=Math.max(0,from-k.start);if(skip>=k.dur)continue;const s=c.createBufferSource();s.buffer=k.buf;s.connect(input);s.start(at+Math.max(0,k.start-from),k.from+skip,k.dur-skip);out.push(s)}}
+    if(t.eco){const d=c.createDelay(),f=c.createGain();d.delayTime.value=.28;f.gain.value=.22;const e=c.createGain();e.gain.value=.4;g.connect(d);d.connect(f);f.connect(d);d.connect(e);e.connect(dest)}
+    if(t.rev){reverb(c,g,.22,dest)}
+    for(const k of t.clips){const skip=Math.max(0,from-k.start);if(skip>=k.dur)continue;const s=c.createBufferSource();s.buffer=k.buf;if(k.fi||k.fo){const e=c.createGain(),D=k.dur,fi=Math.min(k.fi||0,D),fo=Math.min(k.fo||0,D-fi),t0=at+Math.max(0,k.start-from),v=x=>Math.max(0,Math.min(1,fi?x/fi:1,fo?(D-x)/fo:1));
+      e.gain.setValueAtTime(v(skip),t0);for(const x of[fi,D-fo,D])if(x>skip)e.gain.linearRampToValueAtTime(v(x),t0+x-skip);s.connect(e);e.connect(input)}else s.connect(input);s.start(at+Math.max(0,k.start-from),k.from+skip,k.dur-skip);out.push(s)}}
   return out}
-function reverb(c,from,amount,out){const n=c.sampleRate*2,ir=c.createBuffer(2,n,c.sampleRate),k=Math.sqrt(21/n);
+function reverb(c,from,amount,out){const n=c.sampleRate*1.3|0,ir=c.createBuffer(2,n,c.sampleRate),k=Math.sqrt(21/n);
   for(let h=0;h<2;h++){const a=ir.getChannelData(h);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*Math.pow(1-i/n,3)*k}
   const v=c.createConvolver(),w=c.createGain();v.normalize=false;v.buffer=ir;w.gain.value=amount;from.connect(v);v.connect(w);w.connect(out)}
 function chain(c,f,out){
@@ -158,9 +170,9 @@ function chain(c,f,out){
   low.type='lowshelf';low.frequency.value=200;low.gain.value=f.low;high.type='highshelf';high.frequency.value=4000;high.gain.value=f.high;
   if(f.dist){const k=f.dist*30,a=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/511.5-1;a[i]=(1+k)*x/(1+k*Math.abs(x))}sh.curve=a}
   cp.threshold.value=-f.comp*40;cp.ratio.value=1+f.comp*7;
-  low.connect(high);high.connect(sh);sh.connect(cp);cp.connect(mix);mix.connect(out);
-  if(f.eco){const d=c.createDelay(1),b=c.createGain(),w=c.createGain();d.delayTime.value=f.time;b.gain.value=.35;w.gain.value=f.eco*1.5;mix.connect(d);d.connect(b);b.connect(d);d.connect(w);w.connect(out)}
-  if(f.rev){reverb(c,mix,f.rev*1.5,out)}
+  low.connect(high);high.connect(sh);sh.connect(cp);cp.connect(mix);mix.gain.value=1/(1+f.comp*.9);mix.connect(out);
+  if(f.eco){const d=c.createDelay(1),b=c.createGain(),w=c.createGain();d.delayTime.value=f.time;b.gain.value=.35;w.gain.value=f.eco*.7;mix.connect(d);d.connect(b);b.connect(d);d.connect(w);w.connect(out)}
+  if(f.rev){reverb(c,mix,f.rev*.55,out)}
   const pre=c.createGain();pre.gain.value=10**((f.gain||0)/20);pre.connect(low);return pre}
 let mix=null,stops=0;
 async function prepare(){const n=stops;if(mix||!tracks.some(t=>t.fx||t.rev||t.eco)||!end())return true;
@@ -199,7 +211,7 @@ $('home').onclick=()=>{if(mr)return;stop();move(0);$('area').scrollLeft=0};
 $('new').onclick=()=>{if(mr)return;stop();remember();if(addTrack())done()};
 const edit=fn=>()=>{if(mr)return;stop();const before=snap();if(fn()!==false){log(before);done()}};
 const need=()=>{say('Primero toca un fragmento.');return false};
-$('cut').onclick=edit(()=>{const t=tracks[sel];if(!clip||!t)return need();const a=cur-clip.start;if(a<=.05||a>=clip.dur-.05){say('Pon el cursor dentro del fragmento.');return false}t.clips.push({...clip,start:cur,from:clip.from+a,dur:clip.dur-a});clip.dur=a});
+$('cut').onclick=edit(()=>{const t=tracks[sel];if(!clip||!t)return need();const a=cur-clip.start;if(a<=.05||a>=clip.dur-.05){say('Pon el cursor dentro del fragmento.');return false}t.clips.push({...clip,start:cur,from:clip.from+a,dur:clip.dur-a,fi:0});clip.dur=a;clip.fo=0});
 $('copy').onclick=()=>{if(!clip)return need();clipboard={...clip};say('Copiado. Mueve el cursor y toca Pegar.')};
 $('paste').onclick=edit(()=>{if(!clipboard||!tracks[sel]){say('Primero copia un fragmento.');return false}tracks[sel].clips.push(clip={...clipboard,start:cur})});
 $('del').onclick=edit(()=>{if(!clip)return need();tracks[sel].clips=tracks[sel].clips.filter(c=>c!==clip);clip=null});
@@ -282,7 +294,9 @@ for(const[k,n,a,b,st,v]of P){const l=document.createElement('label');l.textConte
 let presets={};try{presets=JSON.parse(localStorage.getItem('coverly-fx'))||{}}catch(e){}
 const OLD=[[0,-2,6,.25,0,.08,0,.25],[-7,-6,-3,.3,0,.35,.08,.28],[0,-1,1,.2,0,.55,0,.25],[2,1,3,.45,0,.12,0,.25]];
 ['Voz brillante','Voz de fondo','Voz con reverb','Voz de studio'].forEach((n,j)=>{if(presets[n]&&P.every((p,i)=>presets[n][p[0]]===OLD[j][i]))delete presets[n]});
-const BASE={'Natural':[0,0,0,0,0,0,0,.25],'Voz brillante':[0,-4,9,.35,0,.2,0,.25],'Voz de fondo':[-7,-8,-4,.3,0,.6,.3,.3],'Voz con reverb':[0,-2,2,.2,0,.85,.1,.25],'Voz de studio':[3,2,5,.55,0,.3,0,.25]};
+const PREV={'Voz brillante':[0,-4,9,.35,0,.2,0,.25],'Voz de fondo':[-7,-8,-4,.3,0,.6,.3,.3],'Voz con reverb':[0,-2,2,.2,0,.85,.1,.25],'Voz de studio':[3,2,5,.55,0,.3,0,.25]};
+for(const n in PREV)if(presets[n]&&P.every((p,i)=>presets[n][p[0]]===PREV[n][i]))delete presets[n];
+const BASE={'Natural':[0,0,0,0,0,0,0,.25],'Voz brillante':[0,-2,4,.2,0,.1,0,.25],'Voz de fondo':[-6,-4,-2,.2,0,.3,.1,.25],'Voz con reverb':[0,-1,1,.15,0,.4,0,.25],'Voz de studio':[0,1,2,.25,0,.12,0,.25]};
 for(const n in BASE)BASE[n]=Object.fromEntries(P.map((p,i)=>[p[0],BASE[n][i]]));presets={...BASE,...presets};
 const values=()=>P.forEach(p=>{const i=$('f_'+p[0]);if(!i.nextSibling)i.after(Object.assign(document.createElement('output'),{style:'width:36px;text-align:right'}));i.nextSibling.textContent=+i.value});
 $('sl').oninput=values;
@@ -414,5 +428,8 @@ $('up').onclick=swap(-1);$('down').onclick=swap(1);
 $('tvol').oninput=e=>$('tvn').textContent=Math.round(e.target.value*100)+'%';
 $('tvol').onchange=e=>{const v=+e.target.value;edit(()=>{tracks[sel].vol=v})()};
 for(const[a,b]of[['dmp3','exp'],['dvid','vid']])$(a).onclick=async()=>{$('ddl').close();await openStudio(dl);view(false);$(b).click()};
+const fshow=()=>{for(const k of['fi','fo'])$(k+'v').textContent=(+$(k).value).toFixed(1)+' s'};$('fi').oninput=$('fo').oninput=fshow;
+$('bfade').onclick=()=>{if(mr)return;if(!clip)return say('Primero toca un fragmento.');stop();$('fi').value=clip.fi||0;$('fo').value=clip.fo||0;fshow();$('dfade').showModal()};
+$('fok').onclick=()=>{const a=+$('fi').value,b=+$('fo').value;$('dfade').close();edit(()=>{clip.fi=Math.min(a,clip.dur);clip.fo=Math.min(b,clip.dur-clip.fi)})();say('Fade aplicado.')};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
